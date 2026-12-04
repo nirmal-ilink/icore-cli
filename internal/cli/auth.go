@@ -9,8 +9,6 @@ import (
 	"os/exec"
 	"runtime"
 	"strings"
-	"text/tabwriter"
-	"time"
 
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
@@ -151,7 +149,7 @@ access token from stdin; it is not refreshed, so it stops working when it expire
 
 			res := loginResult{Profile: r.ProfileName, Host: host, Storage: store.Name(), Kind: string(cred.Kind)}
 			if !cred.Expiry.IsZero() {
-				res.Expires = cred.Expiry.UTC().Format(time.RFC3339)
+				res.Expires = cred.Expiry.UTC().Format("2006-01-02T15:04:05.000Z")
 			}
 			if r.Profile.AppURL != "" {
 				a, _, err := app.API(ctx)
@@ -328,29 +326,30 @@ credential is rejected.`,
 				return err
 			}
 			if exp := src.Expiry(); !exp.IsZero() {
-				res.Expires = exp.UTC().Format(time.RFC3339)
+				res.Expires = exp.UTC().Format("2006-01-02T15:04:05.000Z")
 			}
 			res.Email, res.DisplayName, res.Role, res.AppVersion, res.RequestID = auth.Printable(me.Email), auth.Printable(me.DisplayName), auth.Printable(me.Role), auth.Printable(me.AppVersion), auth.Printable(me.RequestID)
 			return app.print(res, func(w io.Writer) {
-				tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-				fmt.Fprintf(tw, "Signed in as\t%s (%s)\n", res.Email, res.DisplayName)
-				fmt.Fprintf(tw, "Role\t%s\n", res.Role)
-				fmt.Fprintf(tw, "Profile\t%s\n", res.Profile)
-				fmt.Fprintf(tw, "App\t%s (iCORE %s)\n", res.AppURL, res.AppVersion)
-				fmt.Fprintf(tw, "Workspace\t%s\n", res.Host)
 				how := res.Method
 				if res.Storage != "" {
 					how += ", " + res.Storage
 				}
-				fmt.Fprintf(tw, "Credential\t%s\n", how)
+				rows := [][]string{
+					{"signed in as", res.Email + " (" + res.DisplayName + ")"},
+					{"role", res.Role},
+					{"profile", res.Profile},
+					{"app", res.AppURL + " (iCORE " + res.AppVersion + ")"},
+					{"workspace", res.Host},
+					{"credential", how},
+				}
 				if res.Expires != "" {
 					note := ""
 					if res.Refreshable {
 						note = " (renews automatically)"
 					}
-					fmt.Fprintf(tw, "Token expires\t%s%s\n", res.Expires, note)
+					rows = append(rows, []string{"token expires", res.Expires + note})
 				}
-				_ = tw.Flush()
+				app.table(w, []string{"FIELD", "VALUE"}, rows)
 			})
 		},
 	}
@@ -379,7 +378,7 @@ be revoked by a workspace admin.`,
 			if err := store.Delete(r.ProfileName); err != nil {
 				return err
 			}
-			res := map[string]any{"profile": r.ProfileName, "removed": getErr == nil}
+			res := logoutResult{Profile: r.ProfileName, Removed: getErr == nil}
 			return app.print(res, func(w io.Writer) {
 				if getErr == nil {
 					fmt.Fprintf(w, "Signed out of profile %q.\n", r.ProfileName)
@@ -411,9 +410,9 @@ secret.`,
 				return &Error{Code: ExitAuth, Message: err.Error()}
 			}
 			if app.machine() {
-				res := map[string]any{"access_token": tok}
+				res := tokenResult{AccessToken: tok}
 				if exp := src.Expiry(); !exp.IsZero() {
-					res["expires_at"] = exp.UTC().Format(time.RFC3339)
+					res.ExpiresAt = exp.UTC().Format("2006-01-02T15:04:05.000Z")
 				}
 				return app.print(res, nil)
 			}

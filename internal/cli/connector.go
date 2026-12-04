@@ -34,6 +34,7 @@ stdin or an environment variable, never from a file or a flag value.`,
 
 func newConnectorListCmd(app *App) *cobra.Command {
 	var origin, typ string
+	var lo listOpts
 	cmd := &cobra.Command{
 		Use:   "list",
 		Short: "List connectors",
@@ -42,6 +43,9 @@ func newConnectorListCmd(app *App) *cobra.Command {
   icore connector list -q            # ids only`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := lo.validate(); err != nil {
+				return err
+			}
 			a, _, err := app.API(cmd.Context())
 			if err != nil {
 				return err
@@ -57,7 +61,8 @@ func newConnectorListCmd(app *App) *cobra.Command {
 					out = append(out, c)
 				}
 			}
-			return printList(app, out, len(out), func(c api.Connector) string { return c.ID },
+			page, total := sliceList(out, lo)
+			return printList(app, page, total, func(c api.Connector) string { return c.ID },
 				[]string{"ID", "NAME", "TYPE", "DOMAIN", "STATUS", "ORIGIN", "TABLES"},
 				func(c api.Connector) []string {
 					return []string{c.ID, c.Name, c.Type, c.Domain, c.Status, c.Origin, fmt.Sprint(len(c.Tables))}
@@ -66,6 +71,7 @@ func newConnectorListCmd(app *App) *cobra.Command {
 	}
 	cmd.Flags().StringVar(&origin, "origin", "", "only real, eval or demo connectors")
 	cmd.Flags().StringVar(&typ, "type", "", "only this connector type (e.g. sqlserver, databricks)")
+	lo.register(cmd, 100)
 	return cmd
 }
 
@@ -166,7 +172,7 @@ connection drops, check with icore connector list before creating again.`,
 			if err != nil {
 				return redactSecret(err, secret)
 			}
-			res := map[string]string{"id": id, "name": spec.Name}
+			res := createdConnector{ID: id, Name: spec.Name}
 			if err := app.print(res, func(w io.Writer) { fmt.Fprintf(w, "Created connector %q (%s)\n", spec.Name, id) }); err != nil {
 				return err
 			}
@@ -290,7 +296,7 @@ or Developer role.`,
 			if err := a.DeleteConnector(cmd.Context(), c.ID); err != nil {
 				return err
 			}
-			return app.print(map[string]any{"id": c.ID, "deleted": true}, func(w io.Writer) {
+			return app.print(deletedConnector{ID: c.ID, Deleted: true}, func(w io.Writer) {
 				fmt.Fprintf(w, "Deleted connector %q (%s)\n", c.Name, c.ID)
 			})
 		},

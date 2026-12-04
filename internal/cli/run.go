@@ -67,13 +67,9 @@ func newRunListCmd(app *App) *cobra.Command {
 			}
 			r, _, _, _ := app.Config()
 			f.Domains = r.Profile.Domains
-			runs, total, err := fetchList(cmd.Context(), lo, 100, func(ctx context.Context, page, size int) (api.Page[api.Run], error) {
+			return runList(app, cmd.Context(), lo, 100, func(ctx context.Context, page, size int) (api.Page[api.Run], error) {
 				return a.RunsPage(ctx, f, page, size)
-			})
-			if err != nil {
-				return err
-			}
-			return printList(app, runs, total, func(r api.Run) string { return r.ID }, runHeader, runRow)
+			}, func(r api.Run) string { return r.ID }, runHeader, runRow)
 		},
 	}
 	lo.register(cmd, 25)
@@ -348,6 +344,9 @@ object, which suits streaming into other tools.`,
 			if !follow {
 				return app.printLogs(lines)
 			}
+			if f := app.outputFormat(); f == "json" || f == "yaml" {
+				return Usagef("--follow streams lines; use -o jsonl (one JSON object per line) or the table output")
+			}
 			f.Limit = 500 // widest window per poll, so fewer lines are missed between polls
 			// Lines have no id: remember a bounded window of what was printed. Lines
 			// identical in time, stage and message are shown once.
@@ -356,7 +355,7 @@ object, which suits streaming into other tools.`,
 			emit := func(ls []api.LogLine) error {
 				var fresh []api.LogLine
 				for _, l := range ls {
-					k := l.Time + "\x00" + l.Stage + "\x00" + l.Message
+					k := l.RawTime() + "\x00" + l.Stage + "\x00" + l.Message
 					if !seen[k] {
 						seen[k] = true
 						order = append(order, k)
@@ -427,6 +426,7 @@ func (app *App) printLogs(lines []api.LogLine) error {
 func (app *App) streamLogs(lines []api.LogLine) error {
 	if app.machine() {
 		enc := json.NewEncoder(app.Stdout)
+		enc.SetEscapeHTML(false)
 		for _, l := range lines {
 			if err := enc.Encode(l); err != nil {
 				return err

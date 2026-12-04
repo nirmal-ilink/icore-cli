@@ -72,7 +72,7 @@ only; eval and demo rows are left out). Metrics: ` + strings.Join(api.Metrics, "
 				return err
 			}
 			r, _, _, _ := app.Config()
-			out := map[string][]map[string]any{}
+			out := metricsResult{}
 			for _, m := range metrics {
 				rows, err := a.Metric(cmd.Context(), m, r.Profile.Domains)
 				if err != nil {
@@ -171,13 +171,9 @@ func newAuditListCmd(app *App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			evs, total, err := fetchList(cmd.Context(), lo, 200, func(ctx context.Context, page, size int) (api.Page[api.AuditEvent], error) {
+			return runList(app, cmd.Context(), lo, 200, func(ctx context.Context, page, size int) (api.Page[api.AuditEvent], error) {
 				return a.AuditPage(ctx, f, page, size)
-			})
-			if err != nil {
-				return err
-			}
-			return printList(app, evs, total, func(e api.AuditEvent) string { return e.ID },
+			}, func(e api.AuditEvent) string { return e.ID },
 				[]string{"TIME", "USER", "MODULE", "ACTION", "STATUS", "TARGET"},
 				func(e api.AuditEvent) []string {
 					return []string{shortTime(e.Time), e.User, e.Module, e.Action, e.Status, strings.TrimSpace(e.TargetType + " " + e.TargetID)}
@@ -226,7 +222,7 @@ func newAuditExportCmd(app *App) *cobra.Command {
 			if err := writeFileAtomic(file, data, force); err != nil {
 				return err
 			}
-			return app.print(map[string]any{"file": file, "rows": rows, "bytes": len(data)}, func(w io.Writer) {
+			return app.print(auditExport{File: file, Rows: rows, Bytes: len(data)}, func(w io.Writer) {
 				fmt.Fprintf(w, "Wrote %d event(s) to %s\n", rows, file)
 			})
 		},

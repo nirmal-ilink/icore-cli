@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "credential": {
+      "type": "string"
+    },
+    "email": {
+      "type": "string"
+    },
+    "expires_at": {
+      "type": "string"
+    },
+    "host": {
+      "type": "string"
+    },
+    "profile": {
+      "type": "string"
+    },
+    "role": {
+      "type": "string"
+    },
+    "storage": {
+      "type": "string"
+    },
+    "warning": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "credential",
+    "host",
+    "profile",
+    "storage"
+  ],
+  "title": "icore auth login",
+  "type": "object"
+}

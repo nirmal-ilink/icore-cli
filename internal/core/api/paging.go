@@ -56,3 +56,35 @@ func Collect[T any](ctx context.Context, pageSize, startPage, limit int, fetch f
 		}
 	}
 }
+
+// EachPage calls emit for every page of a list, without keeping earlier pages, with
+// the same end-of-list rules and safety caps as Collect. It returns the item count.
+func EachPage[T any](ctx context.Context, pageSize int, fetch func(ctx context.Context, page, size int) (Page[T], error), emit func([]T) error) (int, error) {
+	n := 0
+	for page := 1; ; page++ {
+		if err := ctx.Err(); err != nil {
+			return n, err
+		}
+		if page > MaxPages || n >= MaxItems {
+			return n, fmt.Errorf("stopped after %d items: the list did not end (narrow the filters)", n)
+		}
+		p, err := fetch(ctx, page, pageSize)
+		if err != nil {
+			return n, err
+		}
+		if len(p.Items) > 0 {
+			if err := emit(p.Items); err != nil {
+				return n, err
+			}
+		}
+		n += len(p.Items)
+		switch {
+		case len(p.Items) == 0:
+			return n, nil
+		case p.Total > 0 && n >= p.Total:
+			return n, nil
+		case p.Total == 0 && len(p.Items) < pageSize:
+			return n, nil
+		}
+	}
+}

@@ -1,0 +1,10 @@
+{
+  "dry_run": true,
+  "method": "POST",
+  "path": "/api/match-review/CRM-0061::CRM-0062/resolve",
+  "body": {
+    "decision": "confirmed",
+    "runId": "5d5f7bef"
+  },
+  "note": "client-side dry run: the input was validated locally and nothing was sent to iCORE"
+}

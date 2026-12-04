@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "confidence": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "decision": {
+      "type": "string"
+    },
+    "guard": {
+      "description": "any JSON value, as iCORE returns it"
+    },
+    "judged_at": {
+      "type": "string"
+    },
+    "model": {
+      "type": "string"
+    },
+    "not_judged_reason": {
+      "type": "string"
+    },
+    "pair_id": {
+      "type": "string"
+    },
+    "reason": {
+      "type": "string"
+    },
+    "reason_code": {
+      "type": "string"
+    },
+    "run_id": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "confidence",
+    "decision",
+    "judged_at",
+    "model",
+    "pair_id",
+    "reason",
+    "reason_code",
+    "run_id",
+    "status"
+  ],
+  "title": "icore pair verdict",
+  "type": "object"
+}

@@ -3,7 +3,6 @@ package cli
 import (
 	"fmt"
 	"io"
-	"text/tabwriter"
 
 	"github.com/spf13/cobra"
 
@@ -177,16 +176,15 @@ func newConfigListCmd(app *App) *cobra.Command {
 					fmt.Fprintf(w, "No settings stored in %s. Run: icore init\n", path)
 					return
 				}
-				tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-				fmt.Fprintln(tw, "PROFILE\tKEY\tVALUE")
+				rows := make([][]string, 0, len(entries))
 				for _, e := range entries {
 					p := e.Profile
 					if p == "" {
 						p = "(global)"
 					}
-					fmt.Fprintf(tw, "%s\t%s\t%s\n", p, e.Key, e.Value)
+					rows = append(rows, []string{p, e.Key, e.Value})
 				}
-				_ = tw.Flush()
+				app.table(w, []string{"PROFILE", "KEY", "VALUE"}, rows)
 			})
 		},
 	}

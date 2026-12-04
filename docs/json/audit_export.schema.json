@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "bytes": {
+      "type": "integer"
+    },
+    "file": {
+      "type": "string"
+    },
+    "rows": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "bytes",
+    "file",
+    "rows"
+  ],
+  "title": "icore audit export",
+  "type": "object"
+}

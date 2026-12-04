@@ -132,7 +132,10 @@ icore golden list --entity 92237bcf-...
 | `--dry-run` | On every write: validate and print the exact request; nothing is sent. `review bulk --dry-run` asks iCORE for its real preview count. |
 | `-y`, `--yes` | Skip confirmation. Destructive commands need it when there is no terminal. |
 | `--domain` | Limit to domains (repeatable). |
-| `--verbose`, `--debug` | Log each request (method, URL, status, timing, request id) to stderr. Headers and tokens are never logged. |
+| `--verbose` / `--debug` | `--verbose` logs one line per request to stderr (method, URL, status, time, request id). `--debug` adds headers and bodies, truncated, with secrets and tokens redacted. Bodies can include record data. |
+| `--no-color` | No colour. Colour is only used on terminals; `NO_COLOR=1` and `TERM=dumb` also turn it off. |
+
+More: `icore help output` (formats and the JSON contract), `icore help exit-codes`, `icore help environment`. Each command's JSON Schema is in [docs/json](docs/json/README.md).
 
 **Safety rules for writes**
 

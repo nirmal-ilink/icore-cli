@@ -1,0 +1,44 @@
+{
+  "id": "6c1acd83-60ab-4bd9-93fd-67b3720994a9",
+  "status": "failed",
+  "current_stage": "cleansing",
+  "stages_requested": [
+    "ingestion",
+    "cleansing"
+  ],
+  "connector_id": "7ad82d6f",
+  "entity_id": "",
+  "entity_name": "",
+  "origin": "eval",
+  "triggered_by": "",
+  "started_at": "2026-12-04T15:13:14.000Z",
+  "finished_at": "2026-12-04T15:20:00.000Z",
+  "duration_seconds": 406,
+  "records_in": null,
+  "records_out": null,
+  "error": "cleansing: column missing",
+  "job_run_id": null,
+  "stages": [
+    {
+      "stage": "ingestion",
+      "status": "succeeded",
+      "started_at": "2026-12-04T15:13:14.000Z",
+      "finished_at": "2026-12-04T15:14:08.000Z",
+      "duration_seconds": 54,
+      "records_in": 155,
+      "records_out": 155,
+      "error": ""
+    },
+    {
+      "stage": "cleansing",
+      "status": "failed",
+      "started_at": "2026-12-04T15:14:08.000Z",
+      "finished_at": "2026-12-04T15:20:00.000Z",
+      "duration_seconds": 352,
+      "records_in": null,
+      "records_out": null,
+      "error": "column missing"
+    }
+  ],
+  "review_summary": null
+}

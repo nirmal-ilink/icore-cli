@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -95,5 +96,66 @@ func TestRunWaitSurvivesTransientErrors(t *testing.T) {
 	code, out, errOut := runWith(t, "", "run", "wait", "r1", "--json")
 	if code != 0 || !strings.Contains(out, `"succeeded"`) {
 		t.Fatalf("exit %d\n%s\n%s", code, out, errOut)
+	}
+}
+
+func TestRenderTableAlignsAroundColour(t *testing.T) {
+	var plain, colored strings.Builder
+	rows := [][]string{{"r1", "succeeded", "x"}, {"run-two", "failed", "y"}}
+	rows[1][2] = "failed" // a data column that happens to hold a status word
+	renderTable(&plain, []string{"ID", "STATUS", "Z"}, rows, false)
+	renderTable(&colored, []string{"ID", "STATUS", "Z"}, rows, true)
+	if strings.Contains(colored.String(), ansiRed+"failed"+ansiReset+"\n") {
+		t.Fatal("a non-status column was coloured")
+	}
+	if strings.Contains(plain.String(), "\033[") {
+		t.Fatal("colour codes without colour")
+	}
+	strip := strings.NewReplacer(ansiRed, "", ansiGreen, "", ansiYellow, "", ansiDim, "", ansiBold, "", ansiReset, "")
+	if strip.Replace(colored.String()) != plain.String() {
+		t.Fatalf("colour changed the layout:\n%q\n%q", colored.String(), plain.String())
+	}
+	if !strings.Contains(colored.String(), ansiGreen+"succeeded") || !strings.Contains(colored.String(), ansiRed+"failed") {
+		t.Fatal("status words not coloured")
+	}
+}
+
+func TestNoColorWhenNotATerminalOrDisabled(t *testing.T) {
+	a := &App{Stdout: &strings.Builder{}}
+	if a.colorOn(a.Stdout) {
+		t.Fatal("colour on a non-terminal writer")
+	}
+	t.Setenv("NO_COLOR", "1")
+	if a.colorOn(os.Stdout) {
+		t.Fatal("NO_COLOR ignored")
+	}
+}
+
+func TestFollowRefusesSingleDocumentFormats(t *testing.T) {
+	srv := fixtureServer(t)
+	setupEnv(t, srv.URL)
+	for _, f := range []string{"json", "yaml"} {
+		code, _, errOut := runWith(t, "", "run", "logs", "6c1acd83-60ab-4bd9-93fd-67b3720994a9", "--follow", "-o", f)
+		if code != ExitUsage || !strings.Contains(errOut, "jsonl") {
+			t.Fatalf("--follow -o %s: exit %d %s", f, code, errOut)
+		}
+	}
+}
+
+func TestStreamStopsOnRepeatedPage(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Ignores the page number: always the same full page, no total.
+		w.Header().Set("Content-Type", "application/json")
+		var runs []string
+		for i := 0; i < 100; i++ {
+			runs = append(runs, fmt.Sprintf(`{"run_id":"r%d","status":"succeeded"}`, i))
+		}
+		io.WriteString(w, `{"runs":[`+strings.Join(runs, ",")+`],"total":0}`)
+	}))
+	t.Cleanup(srv.Close)
+	setupEnv(t, srv.URL)
+	code, out, errOut := runWith(t, "", "run", "list", "--all", "-o", "jsonl")
+	if code == 0 || !strings.Contains(errOut, "same page twice") || strings.Count(out, "\n") != 100 {
+		t.Fatalf("exit %d, %d lines, stderr %q", code, strings.Count(out, "\n"), errOut)
 	}
 }

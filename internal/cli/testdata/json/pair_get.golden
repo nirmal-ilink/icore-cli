@@ -1,0 +1,30 @@
+{
+  "id": "CRM-0061::CRM-0062",
+  "id_a": "CRM-0061",
+  "id_b": "CRM-0062",
+  "name_a": "Saint Lukes",
+  "name_b": "Saint Luke's",
+  "confidence": 0.91,
+  "entity_id": "",
+  "entity_name": "",
+  "run_id": "5d5f7bef",
+  "queue_item_id": "c1020e60",
+  "connector_id": "",
+  "origin": "eval",
+  "match_source": "",
+  "reason": "",
+  "steward_decision": "confirmed",
+  "final_decision": "",
+  "decided_by": "steward@example.com",
+  "decided_at": "2026-12-04T15:12:28.000Z",
+  "matched_at": "",
+  "domain": "healthcare",
+  "record_a": {
+    "legalName": "Saint Lukes"
+  },
+  "record_b": {
+    "legalName": "Saint Luke's"
+  },
+  "other_attributes": null,
+  "decision_history": []
+}

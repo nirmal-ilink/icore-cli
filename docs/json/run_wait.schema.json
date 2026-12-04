@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "connector_id": {
+      "type": "string"
+    },
+    "current_stage": {
+      "type": "string"
+    },
+    "duration_seconds": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "entity_id": {
+      "type": "string"
+    },
+    "entity_name": {
+      "type": "string"
+    },
+    "error": {
+      "type": "string"
+    },
+    "finished_at": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string"
+    },
+    "job_run_id": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "origin": {
+      "type": "string"
+    },
+    "records_in": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "records_out": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "review_summary": {
+      "description": "any JSON value, as iCORE returns it"
+    },
+    "stages": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "duration_seconds": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "error": {
+            "type": "string"
+          },
+          "finished_at": {
+            "type": "string"
+          },
+          "records_in": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "records_out": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "stage": {
+            "type": "string"
+          },
+          "started_at": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "duration_seconds",
+          "error",
+          "finished_at",
+          "records_in",
+          "records_out",
+          "stage",
+          "started_at",
+          "status"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "stages_requested": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "started_at": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string"
+    },
+    "triggered_by": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "connector_id",
+    "current_stage",
+    "duration_seconds",
+    "entity_id",
+    "entity_name",
+    "error",
+    "finished_at",
+    "id",
+    "job_run_id",
+    "origin",
+    "records_in",
+    "records_out",
+    "review_summary",
+    "stages",
+    "stages_requested",
+    "started_at",
+    "status",
+    "triggered_by"
+  ],
+  "title": "icore run wait",
+  "type": "object"
+}

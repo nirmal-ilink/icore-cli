@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"text/tabwriter"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -45,14 +44,14 @@ check fails (warnings allowed), 1 otherwise.`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			rep := app.runDoctor(cmd.Context())
 			if err := app.print(rep, func(w io.Writer) {
-				tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+				rows := [][]string{}
 				for _, c := range rep.Checks {
-					fmt.Fprintf(tw, "%s\t%s\t%s\n", strings.ToUpper(c.Status), c.Name, c.Detail)
+					rows = append(rows, []string{strings.ToUpper(c.Status), c.Name, c.Detail})
 					if c.Fix != "" {
-						fmt.Fprintf(tw, "\t\tfix: %s\n", c.Fix)
+						rows = append(rows, []string{"", "", "fix: " + c.Fix})
 					}
 				}
-				_ = tw.Flush()
+				app.table(w, []string{"STATUS", "CHECK", "DETAIL"}, rows)
 			}); err != nil {
 				return err
 			}

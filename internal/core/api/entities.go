@@ -91,7 +91,7 @@ func attributeNames(raw json.RawMessage) []string {
 func (r rawEntity) view(withSchema bool) Entity {
 	e := Entity{ID: r.EntityID, Name: r.EntityName, Description: str(r.EntityDescription), Template: str(r.EntityTemplateID),
 		Domain: str(r.DomainContext), Active: r.IsActive, Owner: str(r.OwnerEmail), Attributes: attributeNames(r.SchemaDefinition),
-		CreatedAt: str(r.CreatedAt), CreatedBy: str(r.CreatedBy), UpdatedAt: str(r.UpdatedAt)}
+		CreatedAt: isoTime(str(r.CreatedAt)), CreatedBy: str(r.CreatedBy), UpdatedAt: isoTime(str(r.UpdatedAt))}
 	if withSchema && len(r.SchemaDefinition) > 0 && string(r.SchemaDefinition) != "null" {
 		e.Schema = r.SchemaDefinition
 	}
@@ -175,7 +175,7 @@ func (r rawGolden) view(withProvenance bool) GoldenRecord {
 	g := GoldenRecord{ID: r.GoldenRecordID, EntityID: r.EntityID, MasterID: str(r.MasterID), RecordKey: str(r.RecordKey),
 		Status: str(r.Status), ReviewStatus: str(r.ReviewStatus), Version: numPtr(r.Version), MemberCount: numPtr(r.MemberCount),
 		MergedInto: str(r.MergedInto), Origin: str(r.DataOrigin), Attributes: r.AttributeValues, CreatedByRun: str(r.CreatedByRunID),
-		CreatedAt: str(r.CreatedAt), UpdatedAt: str(r.UpdatedAt), UpdatedBy: str(r.UpdatedBy)}
+		CreatedAt: isoTime(str(r.CreatedAt)), UpdatedAt: isoTime(str(r.UpdatedAt)), UpdatedBy: str(r.UpdatedBy)}
 	if len(g.Attributes) == 0 || string(g.Attributes) == "null" {
 		g.Attributes = json.RawMessage("{}")
 	}

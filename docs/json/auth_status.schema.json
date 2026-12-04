@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "app_url": {
+      "type": "string"
+    },
+    "app_version": {
+      "type": "string"
+    },
+    "display_name": {
+      "type": "string"
+    },
+    "email": {
+      "type": "string"
+    },
+    "expires_at": {
+      "type": "string"
+    },
+    "host": {
+      "type": "string"
+    },
+    "method": {
+      "type": "string"
+    },
+    "profile": {
+      "type": "string"
+    },
+    "refreshable": {
+      "type": "boolean"
+    },
+    "request_id": {
+      "type": "string"
+    },
+    "role": {
+      "type": "string"
+    },
+    "signed_in": {
+      "type": "boolean"
+    },
+    "storage": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "app_url",
+    "host",
+    "profile",
+    "refreshable",
+    "signed_in"
+  ],
+  "title": "icore auth status",
+  "type": "object"
+}

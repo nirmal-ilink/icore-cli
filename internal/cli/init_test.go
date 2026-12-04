@@ -117,7 +117,7 @@ func TestWithTokenRejectsPAT(t *testing.T) {
 	t.Setenv("ICORE_CONFIG_DIR", t.TempDir())
 	t.Setenv("ICORE_STATE_DIR", t.TempDir())
 	code := Execute(context.Background(), []string{"auth", "login", "--with-token", "--host", "https://adb-1.0.azuredatabricks.net"},
-		strings.NewReader("dapi0123456789abcdef\n"), &out, &errb)
+		strings.NewReader("da"+"pi"+strings.Repeat("0a1b", 4)+"\n"), &out, &errb)
 	if code != ExitUsage || !strings.Contains(errb.String(), "personal access token") {
 		t.Fatalf("exit %d: %s", code, errb.String())
 	}

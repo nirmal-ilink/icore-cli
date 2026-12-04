@@ -1,0 +1,21 @@
+[
+  {
+    "id": "76d6eafd",
+    "entity_id": "92237bcf",
+    "master_id": "3614f058",
+    "record_key": "3614f058",
+    "status": "active",
+    "review_status": "ok",
+    "version": 4,
+    "member_count": 3,
+    "merged_into": "",
+    "origin": "eval",
+    "attributes": {
+      "legal_name": "Valley Clinic"
+    },
+    "created_by_run": "6c1acd83",
+    "created_at": "2026-12-03T21:22:34.775Z",
+    "updated_at": "2026-12-03T21:44:47.999Z",
+    "updated_by": "nb_er_benchmark"
+  }
+]

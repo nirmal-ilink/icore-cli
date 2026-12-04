@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "items": {
+    "additionalProperties": false,
+    "properties": {
+      "connector_id": {
+        "type": "string"
+      },
+      "current_stage": {
+        "type": "string"
+      },
+      "duration_seconds": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "entity_id": {
+        "type": "string"
+      },
+      "entity_name": {
+        "type": "string"
+      },
+      "error": {
+        "type": "string"
+      },
+      "finished_at": {
+        "type": "string"
+      },
+      "id": {
+        "type": "string"
+      },
+      "job_run_id": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "origin": {
+        "type": "string"
+      },
+      "records_in": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "records_out": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "stages_requested": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "started_at": {
+        "type": "string"
+      },
+      "status": {
+        "type": "string"
+      },
+      "triggered_by": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "connector_id",
+      "current_stage",
+      "duration_seconds",
+      "entity_id",
+      "entity_name",
+      "error",
+      "finished_at",
+      "id",
+      "job_run_id",
+      "origin",
+      "records_in",
+      "records_out",
+      "stages_requested",
+      "started_at",
+      "status",
+      "triggered_by"
+    ],
+    "type": "object"
+  },
+  "title": "icore run list",
+  "type": "array"
+}

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "connector_id": {
+      "type": "string"
+    },
+    "details": {
+      "additionalProperties": {
+        "description": "any JSON value"
+      },
+      "type": "object"
+    },
+    "duration_ms": {
+      "type": "integer"
+    },
+    "message": {
+      "type": "string"
+    },
+    "success": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "connector_id",
+    "duration_ms",
+    "message",
+    "success"
+  ],
+  "title": "icore connector test",
+  "type": "object"
+}

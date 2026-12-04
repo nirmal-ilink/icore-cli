@@ -136,7 +136,7 @@ func (r rawRun) view() Run {
 	v := Run{
 		ID: r.RunID, Status: r.Status, CurrentStage: str(r.CurrentStage), StagesRequested: stringList(r.StagesRequested),
 		ConnectorID: str(r.ConnectionID), EntityID: str(r.EntityID), EntityName: str(r.EntityName), Origin: str(r.DataOrigin),
-		TriggeredBy: str(r.TriggeredBy), StartedAt: str(r.StartedAt), FinishedAt: str(r.FinishedAt),
+		TriggeredBy: str(r.TriggeredBy), StartedAt: isoTime(str(r.StartedAt)), FinishedAt: isoTime(str(r.FinishedAt)),
 		RecordsIn: numPtr(r.RecordsIn), RecordsOut: numPtr(r.RecordsOut), Error: str(r.ErrorMessage), JobRunID: numPtr(r.JobRunID),
 	}
 	v.DurationSeconds = duration(v.StartedAt, v.FinishedAt)
@@ -193,7 +193,7 @@ func (a *API) Run(ctx context.Context, id string) (*RunDetail, error) {
 		d.ReviewSummary = nil
 	}
 	for _, s := range body.Stages {
-		st := StageInfo{Stage: str(s.Stage), Status: s.Status, StartedAt: str(s.StartedAt), FinishedAt: str(s.FinishedAt),
+		st := StageInfo{Stage: str(s.Stage), Status: s.Status, StartedAt: isoTime(str(s.StartedAt)), FinishedAt: isoTime(str(s.FinishedAt)),
 			RecordsIn: numPtr(s.RecordsIn), RecordsOut: numPtr(s.RecordsOut), Error: str(s.ErrorMessage)}
 		st.DurationSeconds = duration(st.StartedAt, st.FinishedAt)
 		d.Stages = append(d.Stages, st)
@@ -251,6 +251,7 @@ func (a *API) CancelRun(ctx context.Context, id string) (*CancelResult, error) {
 
 // LogLine is one pipeline log entry.
 type LogLine struct {
+	rawTime string
 	Time    string          `json:"time"`
 	Level   string          `json:"level"`
 	Stage   string          `json:"stage"`
@@ -292,7 +293,7 @@ func (a *API) RunLogs(ctx context.Context, id string, f LogFilter) ([]LogLine, i
 		if string(d) == "null" || string(d) == `""` {
 			d = nil
 		}
-		out = append(out, LogLine{Time: str(l.LoggedAt), Level: str(l.Level), Stage: str(l.Stage), Message: str(l.Message), Details: d})
+		out = append(out, LogLine{rawTime: str(l.LoggedAt), Time: isoTime(str(l.LoggedAt)), Level: str(l.Level), Stage: str(l.Stage), Message: str(l.Message), Details: d})
 	}
 	return out, body.Total, nil
 }
@@ -302,3 +303,6 @@ func setIf(q url.Values, k, v string) {
 		q.Set(k, v)
 	}
 }
+
+// RawTime is the timestamp exactly as iCORE sent it (full precision), for de-duplication.
+func (l LogLine) RawTime() string { return l.rawTime }

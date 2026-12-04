@@ -5,6 +5,22 @@ While the major version is 0, minor releases may change commands and JSON fields
 
 ## Unreleased
 
+## v0.3.0
+
+Output, errors and the JSON contract.
+
+### Added
+- A JSON Schema for every command's `--json` output, generated from the code ([docs/json](docs/json/README.md)), and golden tests that pin the output.
+- `icore help output`, `icore help exit-codes` and `icore help environment`.
+- `--all` with `-o jsonl` or `-q` streams page by page in constant memory.
+- `--limit`, `--page` and `--all` on `connector list` and `entity list` too.
+- Colour for status values and error prefixes on terminals. It honours `--no-color`, `NO_COLOR` and `TERM=dumb`, and on Windows is used only where the console supports it.
+- `--debug` logs headers and bodies, with secrets and tokens redacted and bodies truncated. `--verbose` stays one line per request.
+
+### Changed
+- All timestamps are ISO-8601 UTC with milliseconds, including values iCORE returns in other forms. `auth status`/`auth token` `expires_at` gained milliseconds.
+- `auth logout`, `auth token`, `connector create/delete`, `audit export` and `review bulk-undo` JSON now come from named result types. Field names are unchanged.
+
 ## v0.2.0
 
 The core iCORE workflow.

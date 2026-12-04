@@ -22,15 +22,15 @@ Flags:
 Global Flags:
       --app-url string          iCORE app URL (env ICORE_APP_URL)
       --ca-cert string          PEM file with extra CA certificates (env ICORE_CA_CERT)
-      --debug[=true|false]      log each HTTP request and response to stderr (secrets removed)
+      --debug[=true|false]      like --verbose, plus headers and bodies (secrets and tokens redacted, bodies truncated)
       --domain strings          limit to these domains (repeatable; env ICORE_DOMAINS)
       --host string             Databricks workspace URL for sign-in (env ICORE_HOST)
       --json[=true|false]       print machine-readable JSON (also for errors)
-      --no-color[=true|false]   disable colour (also honours NO_COLOR)
+      --no-color[=true|false]   no colour (also NO_COLOR=1 or TERM=dumb; colour is only used on terminals)
   -o, --output string           output format: table, json, yaml or jsonl (env ICORE_OUTPUT)
   -p, --profile string          profile to use (env ICORE_PROFILE)
   -q, --quiet[=true|false]      print only ids, one per line (lists), and no hints
-  -v, --verbose[=true|false]    log each request on stderr (same as --debug)
+  -v, --verbose[=true|false]    log one line per request to stderr (method, URL, status, time, request id)
   -y, --yes[=true|false]        do not ask for confirmation
 
 Use "icore golden [command] --help" for more information about a command.

@@ -1,0 +1,19 @@
+{
+  "total_pairs": 1425,
+  "reviewed_pairs": 2,
+  "by_category": {
+    "auto": 40,
+    "noMatch": 1375,
+    "possible": 10
+  },
+  "by_decision": {
+    "confirmed": 2,
+    "pending": 1423
+  },
+  "by_category_decision": {
+    "possible": {
+      "confirmed": 2,
+      "pending": 8
+    }
+  }
+}

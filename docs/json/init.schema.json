@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "app_url": {
+      "type": "string"
+    },
+    "config_file": {
+      "type": "string"
+    },
+    "default_profile": {
+      "type": "boolean"
+    },
+    "domains": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "email": {
+      "type": "string"
+    },
+    "host": {
+      "type": "string"
+    },
+    "profile": {
+      "type": "string"
+    },
+    "role": {
+      "type": "string"
+    },
+    "signed_in": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "app_url",
+    "config_file",
+    "default_profile",
+    "domains",
+    "host",
+    "profile",
+    "signed_in"
+  ],
+  "title": "icore init",
+  "type": "object"
+}

@@ -1,0 +1,39 @@
+Output formats (--output/-o, or --json for -o json):
+
+  table   aligned columns on a terminal; tab-separated with a header when piped
+  json    one JSON document
+  yaml    the same document as YAML
+  jsonl   JSON Lines: one object per line. With --all, run, pair, golden and audit
+          lists stream page by page; run logs --follow streams new lines as they
+          arrive (it accepts only table or jsonl output)
+
+-q/--quiet prints only ids, one per line (lists).
+
+stdout carries only the result. Progress, hints, warnings and errors go to stderr,
+so "icore ... --json | jq" receives only JSON. A stream (jsonl) that fails part way
+stops early and icore exits non-zero: check the exit code (set -o pipefail).
+
+The JSON contract:
+  - field names are snake_case and stable; each command's JSON Schema is in
+    docs/json of the icore repository
+  - timestamps are ISO-8601 UTC ("2026-12-04T15:38:14.624Z"); values iCORE sends
+    without a zone come from its SQL warehouse, whose session time zone is UTC
+  - durations are numbers (duration_seconds, duration_ms)
+  - string fields are never null; "" means not set. Numbers can be null
+    when iCORE does not know them
+  - lists are [] when empty, never null
+  - data iCORE defines (record attributes, golden-record evidence, metric rows)
+    is passed through as iCORE returns it
+
+Stability: fields are only added in minor releases. Removing or renaming a
+field, or changing its type, is announced as deprecated in the changelog at
+least one minor release before it happens, and only lands in a release whose
+changelog lists it under Breaking.
+
+--verbose logs one line per request to stderr; --debug adds headers and bodies.
+Redaction removes the Authorization and cookie headers, JWT and Databricks
+token shapes, secret-looking query parameters and JSON fields, and leaves out
+request bodies that carry a connector secret. It cannot recognise every secret
+in free text, and --debug can show record data and identity headers from
+iCORE: do not paste it where that data must not go.
+

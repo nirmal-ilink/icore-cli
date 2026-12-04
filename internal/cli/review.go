@@ -113,13 +113,9 @@ func newPairListCmd(app *App) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		pairs, total, err := fetchList(cmd.Context(), lo, 200, func(ctx context.Context, page, size int) (api.Page[api.Pair], error) {
+		return runList(app, cmd.Context(), lo, 200, func(ctx context.Context, page, size int) (api.Page[api.Pair], error) {
 			return a.PairsPage(ctx, f, page, size)
-		})
-		if err != nil {
-			return err
-		}
-		return printList(app, pairs, total, func(p api.Pair) string { return p.ID },
+		}, func(p api.Pair) string { return p.ID },
 			[]string{"PAIR", "NAME A", "NAME B", "CONFIDENCE", "DECISION", "RUN"},
 			func(p api.Pair) []string {
 				dec := p.StewardDecision
@@ -538,7 +534,7 @@ Requires the Admin or Steward role.`,
 		if err != nil {
 			return err
 		}
-		return app.print(map[string]any{"request_id": args[0], "undone": n}, func(w io.Writer) {
+		return app.print(bulkUndoResult{RequestID: args[0], Undone: n}, func(w io.Writer) {
 			fmt.Fprintf(w, "Undid %d decision(s) from bulk request %s\n", n, args[0])
 		})
 	}

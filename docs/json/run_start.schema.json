@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "job_run_id": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "run_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "job_run_id",
+    "run_id"
+  ],
+  "title": "icore run start",
+  "type": "object"
+}

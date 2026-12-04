@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "items": {
+    "additionalProperties": false,
+    "properties": {
+      "confidence": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "connector_id": {
+        "type": "string"
+      },
+      "decided_at": {
+        "type": "string"
+      },
+      "decided_by": {
+        "type": "string"
+      },
+      "entity_id": {
+        "type": "string"
+      },
+      "entity_name": {
+        "type": "string"
+      },
+      "final_decision": {
+        "type": "string"
+      },
+      "id": {
+        "type": "string"
+      },
+      "id_a": {
+        "type": "string"
+      },
+      "id_b": {
+        "type": "string"
+      },
+      "match_source": {
+        "type": "string"
+      },
+      "matched_at": {
+        "type": "string"
+      },
+      "name_a": {
+        "type": "string"
+      },
+      "name_b": {
+        "type": "string"
+      },
+      "origin": {
+        "type": "string"
+      },
+      "queue_item_id": {
+        "type": "string"
+      },
+      "reason": {
+        "type": "string"
+      },
+      "run_id": {
+        "type": "string"
+      },
+      "steward_decision": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "confidence",
+      "connector_id",
+      "decided_at",
+      "decided_by",
+      "entity_id",
+      "entity_name",
+      "final_decision",
+      "id",
+      "id_a",
+      "id_b",
+      "match_source",
+      "matched_at",
+      "name_a",
+      "name_b",
+      "origin",
+      "queue_item_id",
+      "reason",
+      "run_id",
+      "steward_decision"
+    ],
+    "type": "object"
+  },
+  "title": "icore pair list",
+  "type": "array"
+}

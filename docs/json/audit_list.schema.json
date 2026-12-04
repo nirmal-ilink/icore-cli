@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "items": {
+    "additionalProperties": false,
+    "properties": {
+      "action": {
+        "type": "string"
+      },
+      "id": {
+        "type": "string"
+      },
+      "metadata": {
+        "description": "any JSON value, as iCORE returns it"
+      },
+      "module": {
+        "type": "string"
+      },
+      "status": {
+        "type": "string"
+      },
+      "target_id": {
+        "type": "string"
+      },
+      "target_type": {
+        "type": "string"
+      },
+      "time": {
+        "type": "string"
+      },
+      "user": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "action",
+      "id",
+      "module",
+      "status",
+      "target_id",
+      "target_type",
+      "time",
+      "user"
+    ],
+    "type": "object"
+  },
+  "title": "icore audit list",
+  "type": "array"
+}

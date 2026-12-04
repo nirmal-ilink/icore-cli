@@ -330,3 +330,10 @@ func TestConcurrentRefreshUsesOneRefreshToken(t *testing.T) {
 		t.Fatalf("refreshed %d times", refreshes.Load())
 	}
 }
+
+func TestPrintableDropsInvisibleFormatCharacters(t *testing.T) {
+	in := "safe\u202etxt.exe\u200b\u2028end\u2066"
+	if got := Printable(in); got != "safetxt.exeend" {
+		t.Fatalf("Printable(%q) = %q", in, got)
+	}
+}

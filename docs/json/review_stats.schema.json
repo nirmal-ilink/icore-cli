@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "by_category": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "type": "object"
+    },
+    "by_category_decision": {
+      "additionalProperties": {
+        "additionalProperties": {
+          "type": "integer"
+        },
+        "type": "object"
+      },
+      "type": "object"
+    },
+    "by_decision": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "type": "object"
+    },
+    "reviewed_pairs": {
+      "type": "integer"
+    },
+    "total_pairs": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "by_category",
+    "by_category_decision",
+    "by_decision",
+    "reviewed_pairs",
+    "total_pairs"
+  ],
+  "title": "icore review stats",
+  "type": "object"
+}

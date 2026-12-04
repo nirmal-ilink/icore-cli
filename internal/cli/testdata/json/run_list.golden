@@ -1,0 +1,26 @@
+[
+  {
+    "id": "6c1acd83-60ab-4bd9-93fd-67b3720994a9",
+    "status": "succeeded",
+    "current_stage": "survivorship",
+    "stages_requested": [
+      "ingestion",
+      "cleansing",
+      "profiling",
+      "entity_resolution",
+      "survivorship"
+    ],
+    "connector_id": "7ad82d6f-051e-40ae-9ea0-cc4971e7e3d1",
+    "entity_id": "92237bcf",
+    "entity_name": "ER Benchmark - Smoke (mdm_eval)",
+    "origin": "eval",
+    "triggered_by": "admin@example.com",
+    "started_at": "2026-12-04T15:13:14.000Z",
+    "finished_at": "2026-12-04T15:37:29.000Z",
+    "duration_seconds": 1455,
+    "records_in": 155,
+    "records_out": 1425,
+    "error": "",
+    "job_run_id": 123456
+  }
+]

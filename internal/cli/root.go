@@ -94,16 +94,16 @@ golden records.`,
 	pf := root.PersistentFlags()
 	pf.BoolVar(&app.JSON, "json", false, "print machine-readable JSON (also for errors)")
 	pf.BoolVarP(&app.Yes, "yes", "y", false, "do not ask for confirmation")
-	pf.BoolVar(&app.NoColor, "no-color", false, "disable colour (also honours NO_COLOR)")
+	pf.BoolVar(&app.NoColor, "no-color", false, "no colour (also NO_COLOR=1 or TERM=dumb; colour is only used on terminals)")
 	pf.StringVarP(&app.G.Profile, "profile", "p", "", "profile to use (env ICORE_PROFILE)")
 	pf.StringVar(&app.G.AppURL, "app-url", "", "iCORE app URL (env ICORE_APP_URL)")
 	pf.StringVar(&app.G.Host, "host", "", "Databricks workspace URL for sign-in (env ICORE_HOST)")
 	pf.StringVarP(&app.G.Output, "output", "o", "", "output format: table, json, yaml or jsonl (env ICORE_OUTPUT)")
 	pf.StringVar(&app.G.CACert, "ca-cert", "", "PEM file with extra CA certificates (env ICORE_CA_CERT)")
 	pf.StringSliceVar(&app.G.Domains, "domain", nil, "limit to these domains (repeatable; env ICORE_DOMAINS)")
-	pf.BoolVar(&app.G.Debug, "debug", false, "log each HTTP request and response to stderr (secrets removed)")
+	pf.BoolVar(&app.G.Debug, "debug", false, "like --verbose, plus headers and bodies (secrets and tokens redacted, bodies truncated)")
 	pf.BoolVarP(&app.Quiet, "quiet", "q", false, "print only ids, one per line (lists), and no hints")
-	pf.BoolVarP(&app.Verbose, "verbose", "v", false, "log each request on stderr (same as --debug)")
+	pf.BoolVarP(&app.Verbose, "verbose", "v", false, "log one line per request to stderr (method, URL, status, time, request id)")
 
 	root.AddCommand(
 		newVersionCmd(app),
@@ -123,6 +123,7 @@ golden records.`,
 		newAuditCmd(app),
 		newDomainCmd(app),
 	)
+	root.AddCommand(newHelpTopics()...)
 	root.SuggestionsMinimumDistance = 2
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
 		return &Error{Code: ExitUsage, Message: err.Error()}
@@ -133,6 +134,7 @@ golden records.`,
 // Execute runs the CLI and returns the process exit code.
 func Execute(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	release.CleanupOld()
+	defer restoreConsoleModes()
 	app := &App{Stdin: stdin, Stdout: stdout, Stderr: stderr}
 	root := NewRootCmd(app)
 	root.SetArgs(args)
@@ -152,7 +154,7 @@ func Execute(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 		} else if isUnknownCommand(err) {
 			err = &Error{Code: ExitUsage, Message: err.Error(), Hint: "run 'icore --help' to see the commands"}
 		}
-		code = writeError(stderr, err, app.machine())
+		code = writeErrorColor(stderr, err, app.machine(), app.colorOn(stderr))
 	}
 	if latest := notifier.Result(); latest != "" && !app.machine() {
 		exe, _ := release.Executable()

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "decision": {
+      "type": "string"
+    },
+    "decision_id": {
+      "type": "string"
+    },
+    "pair_id": {
+      "type": "string"
+    },
+    "queue_item_id": {
+      "type": "string"
+    },
+    "restored_decision": {
+      "type": "string"
+    },
+    "run_id": {
+      "type": "string"
+    },
+    "superseded_decision_id": {
+      "type": "string"
+    },
+    "undone_decision_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "decision",
+    "decision_id",
+    "pair_id",
+    "queue_item_id",
+    "run_id"
+  ],
+  "title": "icore pair resolve",
+  "type": "object"
+}

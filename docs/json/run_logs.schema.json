@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "items": {
+    "additionalProperties": false,
+    "properties": {
+      "details": {
+        "description": "any JSON value, as iCORE returns it"
+      },
+      "level": {
+        "type": "string"
+      },
+      "message": {
+        "type": "string"
+      },
+      "stage": {
+        "type": "string"
+      },
+      "time": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "level",
+      "message",
+      "stage",
+      "time"
+    ],
+    "type": "object"
+  },
+  "title": "icore run logs",
+  "type": "array"
+}

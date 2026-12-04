@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nirmal-ilink/icore-cli/internal/core/client"
+	"github.com/nirmal-ilink/icore-cli/internal/core/redact"
 )
 
 // SecretFields lists the one secret field each connector type has (iCORE's
@@ -103,7 +104,7 @@ func (r rawConnector) view() Connector {
 		ID: r.ConnectionID, Name: r.ConnectionName, Type: r.SourceType, Domain: r.Domain, Status: r.Status,
 		Health: r.ConnectionHealth.State, Origin: r.DataOrigin, Description: r.ConnectorDescription,
 		Tags: nonNil(r.Tags), Tables: []Table{}, UsedBy: []EntityRef{}, Settings: map[string]any{},
-		CreatedAt: r.CreatedAt, CreatedBy: r.CreatedBy, UpdatedAt: r.UpdatedAt,
+		CreatedAt: isoTime(r.CreatedAt), CreatedBy: r.CreatedBy, UpdatedAt: isoTime(r.UpdatedAt),
 	}
 	schemas := make([]string, 0, len(r.TblConfiguration))
 	for s := range r.TblConfiguration {
@@ -119,7 +120,7 @@ func (r rawConnector) view() Connector {
 		c.UsedBy = append(c.UsedBy, EntityRef{ID: u.EntityID, Name: u.EntityName})
 	}
 	// Never surface a secret, not even masked, under any name or at any depth.
-	c.Settings = publicSettings(r.SourceConfiguration, SecretFields[r.SourceType])
+	c.Settings = redact.PublicMap(r.SourceConfiguration, SecretFields[r.SourceType])
 	return c
 }
 
@@ -184,11 +185,11 @@ func (s *ConnectorSpec) Validate() error {
 			return fmt.Errorf("domain %q may only contain lowercase letters, digits and '_'", s.Domain)
 		}
 	}
-	if k := findSecretKey(s.Settings, ""); k != "" {
+	if k := redact.FindSecretKey(s.Settings, ""); k != "" {
 		return fmt.Errorf("settings.%s looks like a secret; secrets are never read from files (use --secret-stdin, --secret-env or the prompt)", k)
 	}
 	for k, v := range s.Settings {
-		if strings.EqualFold(k, secret) || looksMasked(v) {
+		if strings.EqualFold(k, secret) || redact.LooksMasked(v) {
 			return fmt.Errorf("settings.%s looks like a secret; secrets are never read from files (use --secret-stdin, --secret-env or the prompt)", k)
 		}
 		if k == "connectorType" || k == "connectionName" {
@@ -248,7 +249,7 @@ func (a *API) CreateConnector(ctx context.Context, spec *ConnectorSpec, secret s
 	var body struct {
 		ConnectionID string `json:"connectionId"`
 	}
-	if _, err := a.C.Do(ctx, client.Request{Method: http.MethodPost, Path: "/api/connectors", Body: spec.CreateRequest(secret)}, &body); err != nil {
+	if _, err := a.C.Do(ctx, client.Request{Method: http.MethodPost, Path: "/api/connectors", Body: spec.CreateRequest(secret), Sensitive: true}, &body); err != nil {
 		return "", err
 	}
 	return body.ConnectionID, nil
@@ -286,7 +287,7 @@ func (a *API) TestConnector(ctx context.Context, c *Connector) (*TestResult, err
 		Details    json.RawMessage `json:"details"`
 	}
 	req := client.Request{Method: http.MethodPost, Path: "/api/connectors/test",
-		Body: map[string]any{"connectorType": c.Type, "config": config, "connectionId": c.ID}, Idempotent: true}
+		Body: map[string]any{"connectorType": c.Type, "config": config, "connectionId": c.ID}, Idempotent: true, Sensitive: true}
 	if _, err := a.C.Do(ctx, req, &body); err != nil {
 		return nil, err
 	}

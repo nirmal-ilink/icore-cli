@@ -21,6 +21,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"golang.org/x/oauth2"
@@ -362,6 +363,9 @@ func Printable(s string) string {
 	for _, r := range s {
 		if r == utf8.RuneError {
 			continue // invalid UTF-8 (e.g. a lone 0x9b, the 8-bit CSI)
+		}
+		if unicode.Is(unicode.Cf, r) || r == 0x2028 || r == 0x2029 {
+			continue // bidi overrides, zero-width and line-separator characters
 		}
 		if r == '\n' || r == '\t' || (r >= 0x20 && r != 0x7f && !(r >= 0x80 && r < 0xa0)) {
 			b.WriteRune(r)

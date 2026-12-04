@@ -1,0 +1,28 @@
+Environment variables (flags win over these; these win over config files):
+
+  ICORE_PROFILE            profile to use
+  ICORE_APP_URL            iCORE app URL
+  ICORE_HOST               Databricks workspace URL (sign-in)
+  ICORE_DOMAINS            default domain scope, comma separated
+  ICORE_OUTPUT             table, json, yaml or jsonl
+  ICORE_CA_CERT            PEM file with extra CA certificates
+  ICORE_OAUTH_CLIENT_ID    OAuth client for browser sign-in (default databricks-cli)
+
+  ICORE_CLIENT_ID          service principal client id (CI sign-in)
+  ICORE_CLIENT_SECRET      service principal secret (CI sign-in)
+  ICORE_TOKEN              a Databricks OAuth access token to use as is
+
+  ICORE_CONFIG_DIR         override the config folder
+  ICORE_STATE_DIR          override the state folder (update checks, fallback credentials)
+  ICORE_CREDENTIAL_STORE   keychain or file (default: keychain, file if none)
+  ICORE_NO_UPDATE_NOTIFIER set to 1 to turn off the "new version" notice
+  ICORE_RELEASES_URL       mirror of the GitHub Releases layout (https only)
+
+  NO_COLOR                 any value turns colour off
+  HTTPS_PROXY / NO_PROXY   proxy settings, honoured for every request
+
+icore sends no telemetry. Its only call outside your iCORE workspace is the
+once-a-day release check against GitHub (user agent icore-cli/<version>), which
+ICORE_NO_UPDATE_NOTIFIER=1 or "icore config set update_check false" turns off,
+and which never runs in CI.
+

@@ -1,0 +1,23 @@
+[
+  {
+    "id": "CRM-0061::CRM-0062",
+    "id_a": "CRM-0062",
+    "id_b": "CRM-0061",
+    "name_a": "Saint Lukes",
+    "name_b": "Saint Luke's",
+    "confidence": 0.91,
+    "entity_id": "92237bcf",
+    "entity_name": "Smoke",
+    "run_id": "5d5f7bef",
+    "queue_item_id": "c1020e60",
+    "connector_id": "7ad82d6f",
+    "origin": "eval",
+    "match_source": "rules",
+    "reason": "name+address",
+    "steward_decision": "",
+    "final_decision": "",
+    "decided_by": "",
+    "decided_at": "",
+    "matched_at": "2026-10-04T12:38:54.503Z"
+  }
+]

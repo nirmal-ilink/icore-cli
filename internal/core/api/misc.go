@@ -92,7 +92,7 @@ func (a *API) AuditPage(ctx context.Context, f AuditFilter, page, pageSize int) 
 		if string(m) == "null" {
 			m = nil
 		}
-		out = append(out, AuditEvent{ID: e.EventID, Time: str(e.OccurredAt), User: str(e.UserEmail), Action: str(e.Action),
+		out = append(out, AuditEvent{ID: e.EventID, Time: isoTime(str(e.OccurredAt)), User: str(e.UserEmail), Action: str(e.Action),
 			Module: str(e.Module), Status: str(e.Status), TargetType: str(e.TargetType), TargetID: str(e.TargetID), Metadata: m})
 	}
 	return Page[AuditEvent]{Items: out, Total: body.Total}, nil

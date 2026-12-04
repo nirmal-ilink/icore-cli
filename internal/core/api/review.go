@@ -84,7 +84,7 @@ func (r rawPair) view() Pair {
 		Confidence: r.Confidence, EntityID: str(r.EntityID), EntityName: str(r.EntityName), RunID: str(r.RunID),
 		QueueItemID: str(r.QueueItemID), ConnectorID: str(r.ConnectionID), Origin: str(r.DataOrigin), MatchSource: str(r.MatchSource),
 		Reason: str(r.Reason), StewardDecision: str(r.StewardDecision), FinalDecision: str(r.FinalDecision),
-		DecidedBy: str(r.DecidedBy), DecidedAt: str(r.DecidedAt), MatchedAt: str(r.MatchedAt)}
+		DecidedBy: str(r.DecidedBy), DecidedAt: isoTime(str(r.DecidedAt)), MatchedAt: isoTime(str(r.MatchedAt))}
 }
 
 // PairFilter narrows pair listings, stats and bulk actions.
@@ -228,7 +228,7 @@ func (a *API) PairVerdict(ctx context.Context, pairID, runID string) (*Verdict, 
 	v := &Verdict{PairID: body.PairID, RunID: str(body.RunID), Status: body.Status, NotJudgedReason: str(body.NotJudgedReason)}
 	if body.Verdict != nil {
 		v.Decision, v.Confidence, v.ReasonCode, v.Reason = str(body.Verdict.Decision), body.Verdict.Confidence, str(body.Verdict.ReasonCode), str(body.Verdict.Reason)
-		v.Model, v.JudgedAt = str(body.Verdict.Model), str(body.Verdict.JudgedAt)
+		v.Model, v.JudgedAt = str(body.Verdict.Model), isoTime(str(body.Verdict.JudgedAt))
 		if len(body.Verdict.Guard) > 0 && string(body.Verdict.Guard) != "null" {
 			v.Guard = body.Verdict.Guard
 		}

@@ -20,7 +20,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nirmal-ilink/icore-cli/internal/core/api"
+	"github.com/nirmal-ilink/icore-cli/internal/core/redact"
 )
 
 // Eval fixtures in the iCORE workspace (data_origin = eval).
@@ -111,7 +111,7 @@ func TestReadCommands(t *testing.T) {
 	for _, c := range cons {
 		if s, okk := c["settings"].(map[string]any); okk {
 			for k, v := range s {
-				if strings.Contains(fmt.Sprint(v), "•") || api.IsSecretKey(k) {
+				if strings.Contains(fmt.Sprint(v), "•") || redact.IsSecretKey(k) {
 					t.Fatalf("connector %v exposes a secret-like setting %s", c["id"], k)
 				}
 			}

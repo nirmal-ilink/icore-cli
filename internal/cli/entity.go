@@ -28,6 +28,7 @@ func newEntityCmd(app *App) *cobra.Command {
 
 func newEntityListCmd(app *App) *cobra.Command {
 	var activeOnly bool
+	var lo listOpts
 	cmd := &cobra.Command{
 		Use:     "list",
 		Short:   "List master entities",
@@ -39,11 +40,15 @@ func newEntityListCmd(app *App) *cobra.Command {
 				return err
 			}
 			r, _, _, _ := app.Config()
+			if err := lo.validate(); err != nil {
+				return err
+			}
 			ents, err := a.Entities(cmd.Context(), activeOnly, r.Profile.Domains)
 			if err != nil {
 				return err
 			}
-			return printList(app, ents, len(ents), func(e api.Entity) string { return e.ID },
+			page, total := sliceList(ents, lo)
+			return printList(app, page, total, func(e api.Entity) string { return e.ID },
 				[]string{"ID", "NAME", "DOMAIN", "TEMPLATE", "ACTIVE", "ATTRIBUTES"},
 				func(e api.Entity) []string {
 					return []string{e.ID, e.Name, orDash(e.Domain), orDash(e.Template), fmt.Sprint(e.Active), fmt.Sprint(len(e.Attributes))}
@@ -51,6 +56,7 @@ func newEntityListCmd(app *App) *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&activeOnly, "active", false, "only active entities")
+	lo.register(cmd, 100)
 	return cmd
 }
 
@@ -123,13 +129,9 @@ func newGoldenListCmd(app *App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			recs, total, err := fetchList(cmd.Context(), lo, 100, func(ctx context.Context, page, size int) (api.Page[api.GoldenRecord], error) {
+			return runList(app, cmd.Context(), lo, 100, func(ctx context.Context, page, size int) (api.Page[api.GoldenRecord], error) {
 				return a.GoldenRecordsPage(ctx, entity, retired, page, size)
-			})
-			if err != nil {
-				return err
-			}
-			return printList(app, recs, total, func(g api.GoldenRecord) string { return g.ID },
+			}, func(g api.GoldenRecord) string { return g.ID },
 				[]string{"ID", "RECORD KEY", "STATUS", "REVIEW", "MEMBERS", "VERSION", "UPDATED"},
 				func(g api.GoldenRecord) []string {
 					return []string{g.ID, g.RecordKey, orDash(g.Status), orDash(g.ReviewStatus), fmtInt(g.MemberCount), fmtInt(g.Version), shortTime(g.UpdatedAt)}

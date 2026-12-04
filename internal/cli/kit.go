@@ -10,7 +10,6 @@ import (
 	"os"
 	"strings"
 	"sync"
-	"text/tabwriter"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -78,15 +77,12 @@ func (a *App) table(w io.Writer, header []string, rows [][]string) {
 		}
 		return
 	}
-	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, strings.Join(header, "\t"))
 	for _, r := range rows {
 		for i := range r {
-			r[i] = truncate(auth.Printable(r[i]), 48)
+			r[i] = truncate(strings.ReplaceAll(auth.Printable(r[i]), "\t", " "), 48)
 		}
-		fmt.Fprintln(tw, strings.Join(r, "\t"))
 	}
-	_ = tw.Flush()
+	renderTable(w, header, rows, a.colorOn(a.Stdout))
 }
 
 func truncate(s string, n int) string {
@@ -265,7 +261,8 @@ type spinner struct {
 
 func (a *App) startSpinner(msg string) *spinner {
 	s := &spinner{a: a, msg: oneLine(msg), stop: make(chan struct{}), done: make(chan struct{})}
-	if a.machine() || a.Quiet || !isTerminal(a.Stderr) {
+	f, _ := a.Stderr.(*os.File)
+	if a.machine() || a.Quiet || !isTerminal(a.Stderr) || os.Getenv("TERM") == "dumb" || f == nil || !enableVirtualTerminal(f) {
 		close(s.done)
 		return s
 	}
@@ -337,4 +334,58 @@ func checkID(name, id string) error {
 		}
 	}
 	return nil
+}
+
+// runList prints a server-paged list. With --all, JSON Lines and -q output stream page
+// by page (constant memory); other formats collect first because they print one document.
+func runList[T any](a *App, ctx context.Context, o listOpts, maxPage int,
+	fetch func(ctx context.Context, page, size int) (api.Page[T], error),
+	id func(T) string, header []string, row func(T) []string) error {
+	if o.all && (a.Quiet || a.outputFormat() == "jsonl") {
+		enc := json.NewEncoder(a.Stdout)
+		enc.SetEscapeHTML(false)
+		var prevFirst, prevLast string
+		_, err := api.EachPage(ctx, maxPage, fetch, func(items []T) error {
+			first, last := id(items[0]), id(items[len(items)-1])
+			if first == prevFirst && last == prevLast {
+				return fmt.Errorf("the server returned the same page twice; stopped to avoid duplicates")
+			}
+			prevFirst, prevLast = first, last
+			for _, it := range items {
+				if a.Quiet {
+					if _, err := fmt.Fprintln(a.Stdout, oneLine(id(it))); err != nil {
+						return err
+					}
+					continue
+				}
+				if err := enc.Encode(it); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		return err
+	}
+	items, total, err := fetchList(ctx, o, maxPage, fetch)
+	if err != nil {
+		return err
+	}
+	return printList(a, items, total, id, header, row)
+}
+
+// sliceList applies --limit/--page/--all to a list the server returns whole.
+func sliceList[T any](items []T, o listOpts) ([]T, int) {
+	total := len(items)
+	if o.all {
+		return items, total
+	}
+	start := (o.page - 1) * o.limit
+	if start >= total {
+		return []T{}, total
+	}
+	end := start + o.limit
+	if end > total {
+		end = total
+	}
+	return items[start:end], total
 }

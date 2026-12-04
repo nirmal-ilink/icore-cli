@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "items": {
+    "additionalProperties": false,
+    "properties": {
+      "connectors": {
+        "type": "integer"
+      },
+      "domain": {
+        "type": "string"
+      },
+      "entities": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "connectors",
+      "domain",
+      "entities"
+    ],
+    "type": "object"
+  },
+  "title": "icore domain list",
+  "type": "array"
+}

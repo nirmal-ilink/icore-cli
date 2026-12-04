@@ -133,6 +133,7 @@ func (a *App) API(ctx context.Context) (*api.API, *auth.Source, error) {
 	c := client.New(r.Profile.AppURL, src, hc)
 	if a.G.Debug || a.Verbose {
 		c.Debug = a.Stderr
+		c.DebugBodies = a.G.Debug
 	}
 	return &api.API{C: c}, src, nil
 }

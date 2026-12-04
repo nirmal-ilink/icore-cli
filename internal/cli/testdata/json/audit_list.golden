@@ -1,0 +1,15 @@
+[
+  {
+    "id": "e1",
+    "time": "2026-12-04T15:38:23.606Z",
+    "user": "admin@example.com",
+    "action": "pipeline_started",
+    "module": "pipeline",
+    "status": "success",
+    "target_type": "pipeline_run",
+    "target_id": "6c1acd83",
+    "metadata": {
+      "stages": 5
+    }
+  }
+]

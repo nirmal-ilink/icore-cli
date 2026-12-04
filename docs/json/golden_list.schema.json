@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "items": {
+    "additionalProperties": false,
+    "properties": {
+      "attributes": {
+        "description": "any JSON value, as iCORE returns it"
+      },
+      "created_at": {
+        "type": "string"
+      },
+      "created_by_run": {
+        "type": "string"
+      },
+      "entity_id": {
+        "type": "string"
+      },
+      "id": {
+        "type": "string"
+      },
+      "master_id": {
+        "type": "string"
+      },
+      "member_count": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "merged_into": {
+        "type": "string"
+      },
+      "origin": {
+        "type": "string"
+      },
+      "provenance": {
+        "description": "any JSON value, as iCORE returns it"
+      },
+      "record_key": {
+        "type": "string"
+      },
+      "review_status": {
+        "type": "string"
+      },
+      "status": {
+        "type": "string"
+      },
+      "updated_at": {
+        "type": "string"
+      },
+      "updated_by": {
+        "type": "string"
+      },
+      "version": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "attributes",
+      "created_at",
+      "created_by_run",
+      "entity_id",
+      "id",
+      "master_id",
+      "member_count",
+      "merged_into",
+      "origin",
+      "record_key",
+      "review_status",
+      "status",
+      "updated_at",
+      "updated_by",
+      "version"
+    ],
+    "type": "object"
+  },
+  "title": "icore golden list",
+  "type": "array"
+}

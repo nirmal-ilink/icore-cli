@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "items": {
+    "additionalProperties": false,
+    "properties": {
+      "active": {
+        "type": "boolean"
+      },
+      "attributes": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "created_at": {
+        "type": "string"
+      },
+      "created_by": {
+        "type": "string"
+      },
+      "description": {
+        "type": "string"
+      },
+      "domain": {
+        "type": "string"
+      },
+      "id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "owner": {
+        "type": "string"
+      },
+      "schema": {
+        "description": "any JSON value, as iCORE returns it"
+      },
+      "template": {
+        "type": "string"
+      },
+      "updated_at": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "active",
+      "attributes",
+      "created_at",
+      "created_by",
+      "description",
+      "domain",
+      "id",
+      "name",
+      "owner",
+      "template",
+      "updated_at"
+    ],
+    "type": "object"
+  },
+  "title": "icore entity list",
+  "type": "array"
+}

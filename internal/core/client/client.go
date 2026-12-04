@@ -21,12 +21,14 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/nirmal-ilink/icore-cli/internal/buildinfo"
 	"github.com/nirmal-ilink/icore-cli/internal/core/auth"
+	"github.com/nirmal-ilink/icore-cli/internal/core/redact"
 )
 
 // NewHTTP returns an http.Client with TLS verification always on, optional extra CA
@@ -92,8 +94,10 @@ type Client struct {
 	Source    *auth.Source
 	HTTP      *http.Client
 	UserAgent string
-	// Debug, when set, receives one line per request and response, with secrets removed.
+	// Debug, when set, receives one line per request and response (--verbose).
 	Debug io.Writer
+	// DebugBodies adds redacted headers and truncated, redacted bodies (--debug).
+	DebugBodies bool
 	// MaxAttempts bounds retries of safe requests (GET); default 3.
 	MaxAttempts int
 	// sleep is replaced in tests.
@@ -119,6 +123,8 @@ type Request struct {
 	Body   any // marshalled as JSON when not nil
 	// Idempotent marks a non-GET call that is safe to retry.
 	Idempotent bool
+	// Sensitive keeps the request body out of --debug logs entirely (it carries a secret).
+	Sensitive bool
 }
 
 // Response is a successful call.
@@ -154,7 +160,7 @@ func (c *Client) Do(ctx context.Context, r Request, out any) (*Response, error) 
 	refreshed := false
 
 	for attempt := 1; ; attempt++ {
-		resp, err := c.once(ctx, r.Method, u, payload, requestID)
+		resp, err := c.once(ctx, r.Method, u, payload, requestID, r.Sensitive)
 		if err == nil {
 			if out != nil && len(resp.Body) > 0 {
 				if err := json.Unmarshal(resp.Body, out); err != nil {
@@ -201,7 +207,7 @@ func (c *Client) wait(ctx context.Context, d time.Duration) error {
 	}
 }
 
-func (c *Client) once(ctx context.Context, method, u string, payload []byte, requestID string) (*Response, error) {
+func (c *Client) once(ctx context.Context, method, u string, payload []byte, requestID string, sensitive bool) (*Response, error) {
 	var body io.Reader
 	if payload != nil {
 		body = bytes.NewReader(payload)
@@ -228,9 +234,18 @@ func (c *Client) once(ctx context.Context, method, u string, payload []byte, req
 	hc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	start := time.Now()
 	c.debugf("> %s %s (request id %s)", method, redactURL(u), requestID)
+	if c.DebugBodies {
+		c.debugHeaders(">", req.Header)
+		switch {
+		case payload != nil && sensitive:
+			c.debugf(">   body: [omitted: this request carries a secret]")
+		case payload != nil:
+			c.debugf(">   body: %s", truncate(redact.JSON(payload), 4096))
+		}
+	}
 	res, err := hc.Do(req)
 	if err != nil {
-		c.debugf("< network error after %s: %v", time.Since(start).Round(time.Millisecond), err)
+		c.debugf("< network error after %s: %s", time.Since(start).Round(time.Millisecond), redact.Text(redactURL(err.Error())))
 		return nil, networkError(err, requestID)
 	}
 	defer res.Body.Close()
@@ -247,15 +262,50 @@ func (c *Client) once(ctx context.Context, method, u string, payload []byte, req
 		rid = requestID
 	}
 	c.debugf("< %d %s in %s (request id %s, %d bytes)", res.StatusCode, http.StatusText(res.StatusCode), time.Since(start).Round(time.Millisecond), rid, len(data))
+	if c.DebugBodies {
+		c.debugHeaders("<", res.Header)
+		c.debugf("<   body: %s", truncate(redact.JSON(data), 2048))
+	}
 	if res.StatusCode >= 200 && res.StatusCode < 300 {
 		return &Response{Status: res.StatusCode, Header: res.Header, Body: data, RequestID: rid}, nil
 	}
 	return nil, classify(res, data, rid)
 }
 
+// debugHeaders logs header names and values, with every credential-bearing header redacted.
+func (c *Client) debugHeaders(dir string, h http.Header) {
+	keys := make([]string, 0, len(h))
+	for k := range h {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		v := strings.Join(h.Values(k), ", ")
+		if redact.IsSecretKey(k) || strings.EqualFold(k, "Set-Cookie") {
+			v = "[REDACTED]"
+		}
+		c.debugf("%s   %s: %s", dir, k, redact.Text(redactURL(v)))
+	}
+}
+
+func truncate(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n] + fmt.Sprintf("... (%d more bytes)", len(s)-n)
+}
+
 func (c *Client) debugf(format string, a ...any) {
 	if c.Debug != nil {
-		fmt.Fprintf(c.Debug, "[debug] "+format+"\n", a...)
+		line := fmt.Sprintf(format, a...)
+		// Never let server text drive the terminal, even in debug output.
+		line = strings.Map(func(r rune) rune {
+			if r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) {
+				return ' '
+			}
+			return r
+		}, line)
+		fmt.Fprintln(c.Debug, "[debug] "+line)
 	}
 }
 
@@ -272,7 +322,7 @@ func classify(res *http.Response, data []byte, rid string) error {
 	}
 	isJSON := strings.Contains(res.Header.Get("Content-Type"), "json") && json.Unmarshal(data, &body) == nil
 	if isJSON {
-		e.Message = firstNonEmpty(body.Error, body.Message)
+		e.Message = redact.Text(firstNonEmpty(body.Error, body.Message))
 		e.Code = firstNonEmpty(body.ErrorCode, body.Code)
 		if len(body.Details) > 0 {
 			e.Details = body.Details
@@ -343,7 +393,7 @@ func networkError(err error, rid string) error {
 	e := &Error{Kind: KindNetwork, RequestID: rid, Message: err.Error()}
 	var ue *url.Error
 	if errors.As(err, &ue) {
-		e.Message = ue.Err.Error()
+		e.Message = redact.Text(ue.Err.Error())
 	}
 	var certErr *tls.CertificateVerificationError
 	var unknownAuth x509.UnknownAuthorityError
@@ -397,10 +447,8 @@ func NewRequestID() string {
 	return "icore-" + hex.EncodeToString(b)
 }
 
-var secretParam = regexp.MustCompile(`(?i)([?&](?:token|access_token|code|client_secret|refresh_token)=)[^&]*`)
-
-// redactURL hides credential-like query parameters.
-func redactURL(u string) string { return secretParam.ReplaceAllString(u, "${1}REDACTED") }
+// redactURL hides credential-like query parameters (the shared rule in package redact).
+func redactURL(u string) string { return redact.Text(u) }
 
 func firstNonEmpty(v ...string) string {
 	for _, s := range v {

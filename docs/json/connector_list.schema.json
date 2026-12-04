@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "items": {
+    "additionalProperties": false,
+    "properties": {
+      "created_at": {
+        "type": "string"
+      },
+      "created_by": {
+        "type": "string"
+      },
+      "description": {
+        "type": "string"
+      },
+      "domain": {
+        "type": "string"
+      },
+      "health": {
+        "type": "string"
+      },
+      "id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "origin": {
+        "type": "string"
+      },
+      "settings": {
+        "additionalProperties": {
+          "description": "any JSON value"
+        },
+        "type": "object"
+      },
+      "status": {
+        "type": "string"
+      },
+      "tables": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "load_type": {
+              "type": "string"
+            },
+            "schema": {
+              "type": "string"
+            },
+            "table": {
+              "type": "string"
+            },
+            "watermark_column": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "load_type",
+            "schema",
+            "table"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "tags": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "type": {
+        "type": "string"
+      },
+      "updated_at": {
+        "type": "string"
+      },
+      "used_by": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "created_at",
+      "created_by",
+      "description",
+      "domain",
+      "health",
+      "id",
+      "name",
+      "origin",
+      "settings",
+      "status",
+      "tables",
+      "tags",
+      "type",
+      "updated_at",
+      "used_by"
+    ],
+    "type": "object"
+  },
+  "title": "icore connector list",
+  "type": "array"
+}

@@ -1,0 +1,11 @@
+{
+  "pair_id": "CRM-0061::CRM-0062",
+  "run_id": "5d5f7bef",
+  "status": "cached",
+  "decision": "POSSIBLE_MATCH",
+  "confidence": 0.8,
+  "reason_code": "",
+  "reason": "names match",
+  "model": "er-llm",
+  "judged_at": "2026-10-03T13:07:11.502Z"
+}

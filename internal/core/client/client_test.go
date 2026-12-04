@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +10,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/nirmal-ilink/icore-cli/internal/core/auth"
 )
 
 func newTestClient(srv *httptest.Server) *Client {
@@ -144,8 +147,8 @@ func TestBackoffHonoursRetryAfterAndCap(t *testing.T) {
 }
 
 func TestRedactURL(t *testing.T) {
-	got := redactURL("https://x/cb?code=abc&state=s&access_token=t")
-	if strings.Contains(got, "abc") || strings.Contains(got, "=t") || !strings.Contains(got, "state=s") {
+	got := redactURL("https://x/cb?code=abc&state=s&access_token=t&sig=s1g&id_token=i&page=2")
+	if strings.Contains(got, "abc") || strings.Contains(got, "=t&") || strings.Contains(got, "s1g") || strings.Contains(got, "id_token=i") || !strings.Contains(got, "state=s") || !strings.Contains(got, "page=2") {
 		t.Fatalf("redact: %s", got)
 	}
 }
@@ -156,4 +159,62 @@ func TestNoAppURL(t *testing.T) {
 	if !errors.As(err, &e) || e.Kind != KindValidation || !strings.Contains(e.Hint, "icore init") {
 		t.Fatalf("%v", err)
 	}
+}
+
+func TestDebugLogsRedactCredentials(t *testing.T) {
+	tok := fakeJWT()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Set-Cookie", "session=abc123")
+		w.Write([]byte(`{"connectionId":"c1","password":"server-echo","rows":[{"name":"\u001b[31mx"}]}`))
+	}))
+	defer srv.Close()
+	var log strings.Builder
+	src, err := auth.Resolve("p", "", auth.Env{Token: tok}, nil, srv.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := New(srv.URL, src, srv.Client())
+	c.Debug, c.DebugBodies = &log, true
+	req := Request{Method: "POST", Path: "/api/connectors", Body: map[string]any{"formValues": map[string]any{"password": "hunter2", "host": "h"}}}
+	if _, err := c.Do(context.Background(), req, nil); err != nil {
+		t.Fatal(err)
+	}
+	out := log.String()
+	if !strings.Contains(out, "Authorization: [REDACTED]") {
+		t.Fatalf("Authorization header not shown as redacted:\n%s", out)
+	}
+	for _, leak := range []string{tok[:24], "hunter2", "server-echo", "abc123", "\x1b"} {
+		if strings.Contains(out, leak) {
+			t.Fatalf("debug log leaks %q:\n%s", leak, out)
+		}
+	}
+	if !strings.Contains(out, `"host":"h"`) || !strings.Contains(out, "Set-Cookie: [REDACTED]") {
+		t.Fatalf("debug log missing expected detail:\n%s", out)
+	}
+}
+
+func TestSensitiveBodyNeverLogged(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"ok":true}`))
+	}))
+	defer srv.Close()
+	var log strings.Builder
+	c := New(srv.URL, nil, srv.Client())
+	c.Debug, c.DebugBodies = &log, true
+	body := map[string]any{"formValues": map[string]any{"oddlyNamedField": "the-secret-value"}}
+	if _, err := c.Do(context.Background(), Request{Method: "POST", Path: "/api/connectors", Body: body, Sensitive: true}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(log.String(), "the-secret-value") || !strings.Contains(log.String(), "[omitted: this request carries a secret]") {
+		t.Fatalf("sensitive body logged:\n%s", log.String())
+	}
+}
+
+// fakeJWT builds a JWT-shaped test value at runtime, so no token-shaped literal sits
+// in the source.
+func fakeJWT() string {
+	part := func(s string) string { return base64.RawURLEncoding.EncodeToString([]byte(s)) }
+	return part(`{"alg":"none"}`) + "." + part(`{"sub":"test-only","exp":1}`) + "." + part("not-a-signature")
 }

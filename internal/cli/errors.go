@@ -87,8 +87,9 @@ type jsonError struct {
 	} `json:"error"`
 }
 
-// writeError prints err to w, as JSON when asJSON is set, and returns its exit code.
-func writeError(w io.Writer, err error, asJSON bool) int {
+// writeErrorColor prints err to w, as JSON when asJSON is set (colouring the prefixes
+// when color is set), and returns its exit code.
+func writeErrorColor(w io.Writer, err error, asJSON bool, color bool) int {
 	e := asError(err)
 	e.Message, e.Hint, e.RequestID = auth.Printable(e.Error()), auth.Printable(e.Hint), auth.Printable(e.RequestID)
 	if asJSON {
@@ -104,12 +105,12 @@ func writeError(w io.Writer, err error, asJSON bool) int {
 		_ = enc.Encode(je)
 		return e.Code
 	}
-	fmt.Fprintf(w, "error: %s\n", e.Error())
+	fmt.Fprintf(w, "%s %s\n", paint(color, ansiRed, "error:"), e.Error())
 	if e.Hint != "" {
-		fmt.Fprintf(w, "hint: %s\n", e.Hint)
+		fmt.Fprintf(w, "%s %s\n", paint(color, ansiDim, "hint:"), e.Hint)
 	}
 	if e.RequestID != "" {
-		fmt.Fprintf(w, "request id: %s\n", e.RequestID)
+		fmt.Fprintf(w, "%s %s\n", paint(color, ansiDim, "request id:"), e.RequestID)
 	}
 	return e.Code
 }

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "asset": {
+      "type": "string"
+    },
+    "checksum_verified": {
+      "type": "string"
+    },
+    "dry_run": {
+      "type": "boolean"
+    },
+    "from": {
+      "type": "string"
+    },
+    "path": {
+      "type": "string"
+    },
+    "reason": {
+      "type": "string"
+    },
+    "to": {
+      "type": "string"
+    },
+    "upgraded": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "from",
+    "path",
+    "to",
+    "upgraded"
+  ],
+  "title": "icore upgrade",
+  "type": "object"
+}

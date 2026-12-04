@@ -1,0 +1,23 @@
+Exit codes (stable; a change is a breaking change):
+
+  0    success
+  1    general error; also a failed run (run wait / run start --wait) and a
+       failed connection test (connector test)
+  2    usage error: bad flag, argument or input, or confirmation needed
+       (re-run with --yes when there is no terminal)
+  3    authentication or permission: not signed in, token rejected, or your
+       iCORE role does not allow it
+  4    not found
+  5    conflict: a run is already active, the bulk set changed since the
+       preview, a decision is no longer the latest
+  6    retryable: rate limited, iCORE or Databricks busy, the app not running,
+       or a wait that hit --timeout
+  7    network or TLS error
+  130  interrupted (Ctrl-C)
+
+With --json (or -o json/yaml/jsonl) errors are written to stderr as:
+  {"error": {"code": "not_found", "exit_code": 4, "message": "...",
+             "hint": "...", "retryable": false, "request_id": "..."}}
+code is one of: error, usage, auth, not_found, conflict, retryable, network,
+interrupted.
+
