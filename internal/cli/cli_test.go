@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -74,5 +76,21 @@ func TestUpgradeDryRunAgainstUnreachableMirrorIsNetworkError(t *testing.T) {
 	code, _, _ := run(t, "upgrade", "--dry-run")
 	if code != ExitNetwork {
 		t.Fatalf("exit %d, want %d", code, ExitNetwork)
+	}
+}
+
+func TestWithTokenStoresCredentialInFileStore(t *testing.T) {
+	// The keychain path is checked live on CI runners (install-test); here the file store.
+	t.Setenv("ICORE_CREDENTIAL_STORE", "file")
+	cfg, state := t.TempDir(), t.TempDir()
+	t.Setenv("ICORE_CONFIG_DIR", cfg)
+	t.Setenv("ICORE_STATE_DIR", state)
+	var out, errb bytes.Buffer
+	in := strings.NewReader("eyJhbGciOiJub25lIn0.eyJleHAiOjQxMDI0NDQ4MDB9.x\n")
+	if code := Execute(context.Background(), []string{"auth", "login", "--with-token", "--profile", "p1", "--host", "https://adb-1.0.azuredatabricks.net"}, in, &out, &errb); code != 0 {
+		t.Fatalf("login exit %d: %s", code, errb.String())
+	}
+	if _, err := os.Stat(filepath.Join(state, "credentials.json")); err != nil {
+		t.Fatalf("credential not stored: %v", err)
 	}
 }

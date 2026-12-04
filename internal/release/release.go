@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path"
 	"strings"
@@ -39,12 +40,22 @@ const DefaultBase = "https://github.com/" + buildinfo.Repository + "/releases"
 // MaxArchiveBytes bounds downloads; a release archive is about 6 MB.
 const MaxArchiveBytes = 200 << 20
 
-// Base returns the release base URL, honouring ICORE_RELEASES_URL.
-func Base() string {
-	if b := strings.TrimRight(os.Getenv("ICORE_RELEASES_URL"), "/"); b != "" {
-		return b
+// Base returns the release base URL, honouring ICORE_RELEASES_URL (a mirror of the
+// GitHub Releases layout). A mirror must use https, except on a loopback address.
+func Base() (string, error) {
+	b := strings.TrimRight(os.Getenv("ICORE_RELEASES_URL"), "/")
+	if b == "" {
+		return DefaultBase, nil
 	}
-	return DefaultBase
+	u, err := url.Parse(b)
+	if err != nil || u.Host == "" {
+		return "", fmt.Errorf("ICORE_RELEASES_URL %q is not a URL", b)
+	}
+	h := u.Hostname()
+	if u.Scheme != "https" && !(u.Scheme == "http" && (h == "127.0.0.1" || h == "localhost" || h == "::1")) {
+		return "", fmt.Errorf("ICORE_RELEASES_URL must use https")
+	}
+	return b, nil
 }
 
 // Client downloads release metadata and assets.
@@ -53,14 +64,23 @@ type Client struct {
 	HTTP *http.Client
 	// UserAgent is sent on every request.
 	UserAgent string
+	// Verify checks checksums.txt against its signature bundle. Download refuses to
+	// proceed without one.
+	Verify SignatureVerifier
+	// err is a configuration error (bad ICORE_RELEASES_URL) reported on first use.
+	err error
 }
 
-// NewClient returns a client for Base() with sensible timeouts.
-func NewClient() *Client {
+// NewClient returns a client for Base() with sensible timeouts and Sigstore
+// verification. cacheDir holds the Sigstore trust-root cache ("" = sigstore default).
+func NewClient(cacheDir string) *Client {
+	base, err := Base()
 	return &Client{
-		Base:      Base(),
+		Base:      base,
 		HTTP:      &http.Client{Timeout: 5 * time.Minute},
 		UserAgent: "icore-cli/" + buildinfo.Version,
+		Verify:    SigstoreVerifier(cacheDir),
+		err:       err,
 	}
 }
 
@@ -97,6 +117,9 @@ func Newer(candidate, current string) bool {
 // Latest returns the tag of the newest published (non-prerelease) release by reading the
 // redirect of <base>/latest. It does not use the GitHub API, so it is not rate limited.
 func (c *Client) Latest(ctx context.Context) (string, error) {
+	if c.err != nil {
+		return "", c.err
+	}
 	hc := *c.HTTP
 	hc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	req, err := http.NewRequestWithContext(ctx, http.MethodHead, c.Base+"/latest", nil)
@@ -173,14 +196,28 @@ func ExpectedChecksum(checksums []byte, asset string) (string, error) {
 	return "", fmt.Errorf("checksums.txt has no entry for %s", asset)
 }
 
-// Download fetches the archive for a platform and verifies it against checksums.txt.
-// The returned bytes are only ever returned after the checksum matched.
+// Download fetches the archive for a platform and verifies it: the signature on
+// checksums.txt first (release workflow identity, Sigstore), then the archive's
+// SHA-256 against it. The bytes are only returned after both checks pass.
 func (c *Client) Download(ctx context.Context, version, goos, goarch string) (archive []byte, asset string, err error) {
+	if c.err != nil {
+		return nil, "", c.err
+	}
 	asset = AssetName(version, goos, goarch)
 	dir := c.Base + "/download/" + version + "/"
 	sums, err := c.get(ctx, dir+"checksums.txt", 1<<20)
 	if err != nil {
 		return nil, asset, err
+	}
+	if c.Verify == nil {
+		return nil, asset, errors.New("no signature verifier configured")
+	}
+	sig, err := c.get(ctx, dir+"checksums.txt.sigstore.json", 1<<20)
+	if err != nil {
+		return nil, asset, fmt.Errorf("the release has no signature bundle (%v); refusing to install an unsigned release", err)
+	}
+	if err := c.Verify(sums, sig); err != nil {
+		return nil, asset, fmt.Errorf("%s: %w; nothing was installed", version, err)
 	}
 	want, err := ExpectedChecksum(sums, asset)
 	if err != nil {

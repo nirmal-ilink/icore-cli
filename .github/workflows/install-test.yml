@@ -95,6 +95,29 @@ jobs:
             echo "tampered archive was installed"; exit 1
           fi
           [ ! -e "$RUNNER_TEMP/tampered/icore" ] || { echo "binary left behind"; exit 1; }
+      - name: Credential storage (keychain on macOS, file fallback on headless Linux)
+        if: env.V != 'v0.0.1' && env.V != 'v0.0.2'
+        shell: bash
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          # A syntactically valid, unsigned JWT: stored, never accepted by any server.
+          tok="eyJhbGciOiJub25lIn0.$(printf '{"exp":4102444800}' | base64 | tr -d '=\n' | tr '/+' '_-').x"
+          out="$(echo "$tok" | icore auth login --with-token --profile ci-store --host https://adb-1.0.azuredatabricks.net 2>&1)"
+          echo "$out"
+          case "$RUNNER_OS" in
+            macOS) echo "$out" | grep -q "stored in the keychain" ;;
+            Linux) echo "$out" | grep -q "stored in the file" && echo "$out" | grep -q "OS keychain is not available" ;;
+          esac
+          icore auth logout --profile ci-store
+          if icore auth token --profile ci-store; then echo "credential still present after logout"; exit 1; fi
+      - name: doctor without configuration explains the fix
+        if: env.V != 'v0.0.1' && env.V != 'v0.0.2'
+        shell: bash
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          set +e; out="$(icore doctor 2>&1)"; code=$?; set -e
+          echo "$out"
+          [ "$code" = 1 ] && echo "$out" | grep -q "fix: icore init"
       - name: Uninstall
         run: |
           export PATH="$HOME/.local/bin:$PATH"
@@ -137,6 +160,19 @@ jobs:
           $got = (& "$d\icore.exe" version --json | ConvertFrom-Json).version
           if ("v$got" -eq 'v0.0.1') { throw "still on v0.0.1 after upgrade" }
           "upgraded to v$got"
+      - name: Credential storage (Windows Credential Manager)
+        if: env.V != 'v0.0.1' && env.V != 'v0.0.2'
+        shell: pwsh
+        run: |
+          $env:Path = [Environment]::GetEnvironmentVariable('Path','User') + ';' + $env:Path
+          $payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('{"exp":4102444800}')).TrimEnd('=').Replace('+','-').Replace('/','_')
+          $out = "eyJhbGciOiJub25lIn0.$payload.x" | icore auth login --with-token --profile ci-store --host https://adb-1.0.azuredatabricks.net 2>&1 | Out-String
+          $out
+          if ($out -notmatch 'stored in the keychain') { throw "expected the Windows Credential Manager" }
+          icore auth logout --profile ci-store
+          icore auth token --profile ci-store
+          if ($LASTEXITCODE -eq 0) { throw "credential still present after logout" }
+          $global:LASTEXITCODE = 0
       - name: Uninstall
         shell: pwsh
         run: |
@@ -173,7 +209,7 @@ jobs:
       V: ${{ needs.resolve.outputs.version }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: sigstore/cosign-installer@v4.1.4
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Download, verify signature, checksum and provenance
         run: |
           gh release download "$V" -R ${{ github.repository }} -p 'checksums.txt*' -p "icore_${V#v}_linux_amd64.tar.gz"

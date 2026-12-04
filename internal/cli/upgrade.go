@@ -24,12 +24,14 @@ type upgradeResult struct {
 
 func newUpgradeCmd(app *App) *cobra.Command {
 	var version string
-	var force, dryRun bool
+	var force, dryRun, allowDowngrade bool
 	cmd := &cobra.Command{
 		Use:   "upgrade",
 		Short: "Upgrade icore to the latest release",
-		Long: `Download the latest (or a chosen) icore release, verify its SHA-256 checksum
-against the release's checksums.txt, and replace this binary in place.
+		Long: `Download the latest (or a chosen) icore release, verify the Sigstore signature
+of its checksums.txt (it must come from this project's release workflow and be in
+the public transparency log), check the archive's SHA-256 against it, and replace
+this binary in place. Nothing changes unless every check passes.
 
 Installs made with Homebrew or npm must be upgraded with that tool instead;
 icore tells you the right command.`,
@@ -45,7 +47,7 @@ icore tells you the right command.`,
 			if m := release.DetectInstallMethod(exe); m != release.MethodScript {
 				return &Error{Code: ExitUsage, Message: fmt.Sprintf("icore was installed with %s", m), Hint: "upgrade it with: " + release.UpgradeHint(m)}
 			}
-			client := release.NewClient()
+			client := release.NewClient(stateDirOrEmpty())
 			target := version
 			if target == "" {
 				target, err = client.Latest(cmd.Context())
@@ -63,6 +65,10 @@ icore tells you the right command.`,
 			if current == target && !force {
 				res.Unchanged = "already on this version"
 				return printUpgrade(app, res)
+			}
+			if release.Newer(current, target) && !allowDowngrade {
+				return &Error{Code: ExitUsage, Message: fmt.Sprintf("%s is older than the installed %s", target, current),
+					Hint: "older releases can lack security fixes; pass --allow-downgrade if you really mean it"}
 			}
 			if dryRun {
 				res.Asset = release.AssetName(target, runtime.GOOS, runtime.GOARCH)
@@ -84,13 +90,14 @@ icore tells you the right command.`,
 				return err
 			}
 			res.Upgraded = true
-			res.Checksum = "sha256"
+			res.Checksum = "sha256+sigstore"
 			return printUpgrade(app, res)
 		},
 	}
 	cmd.Flags().StringVar(&version, "version", "", "install this version instead of the latest (e.g. v0.2.0)")
 	cmd.Flags().BoolVar(&force, "force", false, "reinstall even when already on that version")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "show what would be installed without changing anything")
+	cmd.Flags().BoolVar(&allowDowngrade, "allow-downgrade", false, "allow installing a version older than the current one")
 	return cmd
 }
 
@@ -106,7 +113,7 @@ func printUpgrade(app *App, r upgradeResult) error {
 	case r.DryRun:
 		fmt.Fprintf(app.Stdout, "Would upgrade %s -> %s using %s (dry run, nothing changed)\n", r.From, r.To, r.Asset)
 	default:
-		fmt.Fprintf(app.Stdout, "Upgraded icore %s -> %s (checksum verified) at %s\n", r.From, r.To, r.Path)
+		fmt.Fprintf(app.Stdout, "Upgraded icore %s -> %s (signature and checksum verified) at %s\n", r.From, r.To, r.Path)
 	}
 	return nil
 }

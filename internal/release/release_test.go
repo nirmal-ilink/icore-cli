@@ -136,6 +136,9 @@ func fakeReleases(t *testing.T, version string, assets map[string][]byte, sums m
 			fmt.Fprintf(w, "%s  %s\n", sum, name)
 		}
 	})
+	mux.HandleFunc("/download/"+version+"/checksums.txt.sigstore.json", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"fake":"bundle"}`))
+	})
 	for name, body := range assets {
 		b := body
 		mux.HandleFunc("/download/"+version+"/"+name, func(w http.ResponseWriter, r *http.Request) { w.Write(b) })
@@ -151,7 +154,7 @@ func TestLatestAndDownload(t *testing.T) {
 	archive := tarGz(t, "icore", []byte("new-binary"))
 	asset := AssetName("v0.2.0", "linux", "amd64")
 	srv := fakeReleases(t, "v0.2.0", map[string][]byte{asset: archive}, map[string]string{asset: sha(archive)})
-	c := &Client{Base: srv.URL, HTTP: srv.Client(), UserAgent: "test"}
+	c := &Client{Base: srv.URL, HTTP: srv.Client(), UserAgent: "test", Verify: acceptAll}
 
 	latest, err := c.Latest(context.Background())
 	if err != nil || latest != "v0.2.0" {
@@ -167,17 +170,46 @@ func TestDownloadRejectsTamperedArchive(t *testing.T) {
 	archive := tarGz(t, "icore", []byte("evil"))
 	asset := AssetName("v0.2.0", "linux", "amd64")
 	srv := fakeReleases(t, "v0.2.0", map[string][]byte{asset: archive}, map[string]string{asset: strings.Repeat("0", 64)})
-	c := &Client{Base: srv.URL, HTTP: srv.Client(), UserAgent: "test"}
+	c := &Client{Base: srv.URL, HTTP: srv.Client(), UserAgent: "test", Verify: acceptAll}
 	got, _, err := c.Download(context.Background(), "v0.2.0", "linux", "amd64")
 	if err == nil || !strings.Contains(err.Error(), "checksum mismatch") || got != nil {
 		t.Fatalf("tampered archive: got %d bytes, err %v", len(got), err)
 	}
 }
 
+// acceptAll stands in for Sigstore in tests of the download path; the real verifier
+// is exercised by TestSigstoreVerifierAgainstPublishedRelease.
+func acceptAll(_, _ []byte) error { return nil }
+
+func TestDownloadRefusesBadSignature(t *testing.T) {
+	archive := tarGz(t, "icore", []byte("bin"))
+	asset := AssetName("v0.2.0", "linux", "amd64")
+	srv := fakeReleases(t, "v0.2.0", map[string][]byte{asset: archive}, map[string]string{asset: sha(archive)})
+	c := &Client{Base: srv.URL, HTTP: srv.Client(), UserAgent: "test", Verify: func(_, _ []byte) error { return fmt.Errorf("bad signature") }}
+	if got, _, err := c.Download(context.Background(), "v0.2.0", "linux", "amd64"); err == nil || got != nil || !strings.Contains(err.Error(), "bad signature") {
+		t.Fatalf("bad signature accepted: %v", err)
+	}
+	c.Verify = nil
+	if _, _, err := c.Download(context.Background(), "v0.2.0", "linux", "amd64"); err == nil {
+		t.Fatal("download without a verifier accepted")
+	}
+}
+
+func TestBaseRequiresHTTPS(t *testing.T) {
+	t.Setenv("ICORE_RELEASES_URL", "http://mirror.example.com")
+	if _, err := Base(); err == nil {
+		t.Fatal("plain http mirror accepted")
+	}
+	t.Setenv("ICORE_RELEASES_URL", "http://127.0.0.1:8765")
+	if _, err := Base(); err != nil {
+		t.Fatalf("loopback mirror refused: %v", err)
+	}
+}
+
 func TestLatestWithoutReleases(t *testing.T) {
 	srv := httptest.NewServer(http.NotFoundHandler())
 	defer srv.Close()
-	c := &Client{Base: srv.URL, HTTP: srv.Client(), UserAgent: "test"}
+	c := &Client{Base: srv.URL, HTTP: srv.Client(), UserAgent: "test", Verify: acceptAll}
 	if _, err := c.Latest(context.Background()); err == nil {
 		t.Fatal("expected an error when no release exists")
 	}
@@ -246,7 +278,7 @@ func TestNotifierUsesFreshCacheWithoutNetwork(t *testing.T) {
 	n := &Notifier{statePath: filepath.Join(dir, "update-check.json")}
 	n.write(checkState{CheckedAt: nowUTC(), Latest: "v9.9.9"})
 	// A client pointing nowhere proves the cached answer is used without a request.
-	c := &Client{Base: "http://127.0.0.1:1", HTTP: http.DefaultClient, UserAgent: "test"}
+	c := &Client{Base: "http://127.0.0.1:1", HTTP: http.DefaultClient, UserAgent: "test", Verify: acceptAll}
 	got := StartNotifier(dir, "v0.1.0", c).Result()
 	if got != "v9.9.9" {
 		t.Fatalf("Result = %q", got)

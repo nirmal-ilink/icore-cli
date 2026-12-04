@@ -17,6 +17,12 @@ set -eu
 REPO="nirmal-ilink/icore-cli"
 BASE="${ICORE_RELEASES_URL:-https://github.com/$REPO/releases}"
 BASE="${BASE%/}"
+# Downloads use https only. Plain http is accepted for a loopback mirror (testing).
+case "$BASE" in
+  https://*) PROTO='=https' ;;
+  http://127.0.0.1*|http://localhost*) PROTO='=http,https' ;;
+  *) printf 'icore install: ICORE_RELEASES_URL must use https\n' >&2; exit 1 ;;
+esac
 VERSION="${ICORE_VERSION:-}"
 INSTALL_DIR="${ICORE_INSTALL_DIR:-$HOME/.local/bin}"
 
@@ -52,10 +58,10 @@ fi
 
 # --- tools -----------------------------------------------------------------
 if command -v curl >/dev/null 2>&1; then
-  fetch() { curl -fsSL --proto '=https,http' --retry 3 -o "$2" "$1"; }
-  latest_url() { curl -fsSIL -o /dev/null -w '%{url_effective}' "$BASE/latest"; }
+  fetch() { curl -fsSL --proto "$PROTO" --proto-redir "$PROTO" --retry 3 -o "$2" "$1"; }
+  latest_url() { curl -fsSIL --proto "$PROTO" --proto-redir "$PROTO" -o /dev/null -w '%{url_effective}' "$BASE/latest"; }
 elif command -v wget >/dev/null 2>&1; then
-  fetch() { wget -q -O "$2" "$1"; }
+  fetch() { wget -q --https-only -O "$2" "$1"; }
   latest_url() { wget -q -S --spider "$BASE/latest" 2>&1 | sed -n 's/^ *[Ll]ocation: *//p' | tail -n 1 | tr -d '\r'; }
 else
   fail "needs curl or wget"
@@ -91,15 +97,18 @@ got="$(sha256 "$TMP/$ASSET")"
 [ "$want" = "$got" ] || fail "checksum mismatch for $ASSET (expected $want, got $got); nothing was installed"
 say "Checksum verified (sha256 $got)."
 
+# With cosign on PATH the signature is required: a missing bundle is a failure, not a skip.
 if command -v cosign >/dev/null 2>&1 && [ "${ICORE_SKIP_SIGNATURE:-0}" != 1 ]; then
-  if fetch "$BASE/download/$VERSION/checksums.txt.sigstore.json" "$TMP/checksums.txt.sigstore.json" 2>/dev/null; then
-    cosign verify-blob "$TMP/checksums.txt" \
-      --bundle "$TMP/checksums.txt.sigstore.json" \
-      --certificate-identity-regexp "^https://github.com/$REPO/\.github/workflows/release\.yml@refs/tags/v" \
-      --certificate-oidc-issuer https://token.actions.githubusercontent.com >/dev/null 2>&1 \
-      || fail "signature verification of checksums.txt failed; nothing was installed"
-    say "Signature verified (cosign, Sigstore)."
-  fi
+  fetch "$BASE/download/$VERSION/checksums.txt.sigstore.json" "$TMP/checksums.txt.sigstore.json" \
+    || fail "the release has no signature bundle; nothing was installed"
+  cosign verify-blob "$TMP/checksums.txt" \
+    --bundle "$TMP/checksums.txt.sigstore.json" \
+    --certificate-identity-regexp "^https://github.com/$REPO/\.github/workflows/release\.yml@refs/tags/v" \
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com >/dev/null 2>&1 \
+    || fail "signature verification of checksums.txt failed; nothing was installed"
+  say "Signature verified (cosign, Sigstore)."
+else
+  say "Note: cosign not found, so only the checksum was checked. icore upgrade always verifies signatures."
 fi
 
 # --- install atomically ----------------------------------------------------

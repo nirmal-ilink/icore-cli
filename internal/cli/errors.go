@@ -5,6 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+
+	"github.com/nirmal-ilink/icore-cli/internal/core/auth"
+	"github.com/nirmal-ilink/icore-cli/internal/core/client"
 )
 
 // Exit codes. Documented in README "Exit codes"; changing one is a breaking change.
@@ -17,17 +20,20 @@ const (
 	ExitConflict  = 5
 	ExitRetryable = 6 // rate limited or temporarily unavailable
 	ExitNetwork   = 7 // could not reach the server, TLS failure
+	// ExitInterrupted follows the shell convention 128 + SIGINT.
+	ExitInterrupted = 130
 )
 
 // codeNames are the stable machine-readable names used in JSON errors.
 var codeNames = map[int]string{
-	ExitError:     "error",
-	ExitUsage:     "usage",
-	ExitAuth:      "auth",
-	ExitNotFound:  "not_found",
-	ExitConflict:  "conflict",
-	ExitRetryable: "retryable",
-	ExitNetwork:   "network",
+	ExitError:       "error",
+	ExitUsage:       "usage",
+	ExitAuth:        "auth",
+	ExitNotFound:    "not_found",
+	ExitConflict:    "conflict",
+	ExitRetryable:   "retryable",
+	ExitNetwork:     "network",
+	ExitInterrupted: "interrupted",
 }
 
 // Error is an error with an exit code and an optional hint for the user.
@@ -63,6 +69,10 @@ func asError(err error) *Error {
 	if errors.As(err, &e) {
 		return e
 	}
+	var ce *client.Error
+	if errors.As(err, &ce) {
+		return fromClientError(ce)
+	}
 	return &Error{Code: ExitError, Message: err.Error(), Err: err}
 }
 
@@ -80,6 +90,7 @@ type jsonError struct {
 // writeError prints err to w, as JSON when asJSON is set, and returns its exit code.
 func writeError(w io.Writer, err error, asJSON bool) int {
 	e := asError(err)
+	e.Message, e.Hint, e.RequestID = auth.Printable(e.Error()), auth.Printable(e.Hint), auth.Printable(e.RequestID)
 	if asJSON {
 		var je jsonError
 		je.Error.Code = codeNames[e.Code]

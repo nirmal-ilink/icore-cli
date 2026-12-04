@@ -14,6 +14,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/nirmal-ilink/icore-cli/internal/buildinfo"
+	"github.com/nirmal-ilink/icore-cli/internal/core/config"
 	"github.com/nirmal-ilink/icore-cli/internal/core/paths"
 	"github.com/nirmal-ilink/icore-cli/internal/release"
 )
@@ -27,10 +28,18 @@ type App struct {
 	JSON    bool
 	Yes     bool
 	NoColor bool
+	G       Globals
+
+	rt rtState
+	// interactive overrides terminal detection in tests.
+	interactive *bool
 }
 
 // IsInteractive reports whether both stdin and stderr are terminals, so prompting is allowed.
 func (a *App) IsInteractive() bool {
+	if a.interactive != nil {
+		return *a.interactive
+	}
 	return isTerminal(a.Stdin) && isTerminal(a.Stderr)
 }
 
@@ -84,11 +93,22 @@ golden records.`,
 	pf.BoolVar(&app.JSON, "json", false, "print machine-readable JSON (also for errors)")
 	pf.BoolVarP(&app.Yes, "yes", "y", false, "do not ask for confirmation")
 	pf.BoolVar(&app.NoColor, "no-color", false, "disable colour (also honours NO_COLOR)")
+	pf.StringVarP(&app.G.Profile, "profile", "p", "", "profile to use (env ICORE_PROFILE)")
+	pf.StringVar(&app.G.AppURL, "app-url", "", "iCORE app URL (env ICORE_APP_URL)")
+	pf.StringVar(&app.G.Host, "host", "", "Databricks workspace URL for sign-in (env ICORE_HOST)")
+	pf.StringVarP(&app.G.Output, "output", "o", "", "output format: table, json, yaml or jsonl (env ICORE_OUTPUT)")
+	pf.StringVar(&app.G.CACert, "ca-cert", "", "PEM file with extra CA certificates (env ICORE_CA_CERT)")
+	pf.StringSliceVar(&app.G.Domains, "domain", nil, "limit to these domains (repeatable; env ICORE_DOMAINS)")
+	pf.BoolVar(&app.G.Debug, "debug", false, "log each HTTP request and response to stderr (secrets removed)")
 
 	root.AddCommand(
 		newVersionCmd(app),
 		newUpgradeCmd(app),
 		newUninstallCmd(app),
+		newAuthCmd(app),
+		newConfigCmd(app),
+		newInitCmd(app),
+		newDoctorCmd(app),
 	)
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
 		return &Error{Code: ExitUsage, Message: err.Error()}
@@ -104,26 +124,34 @@ func Execute(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 	root.SetArgs(args)
 
 	var notifier *release.Notifier
-	if isTerminal(stderr) && !skipsNotice(args) {
+	if isTerminal(stderr) && !skipsNotice(args) && updateCheckEnabled() {
 		if dir, err := paths.StateDir(); err == nil {
-			notifier = release.StartNotifier(dir, buildinfo.Version, release.NewClient())
+			notifier = release.StartNotifier(dir, buildinfo.Version, release.NewClient(dir))
 		}
 	}
 
 	err := root.ExecuteContext(ctx)
 	code := ExitOK
 	if err != nil {
-		if isUnknownCommand(err) {
+		if ctx.Err() != nil && errors.Is(ctx.Err(), context.Canceled) {
+			err = &Error{Code: ExitInterrupted, Message: "interrupted"}
+		} else if isUnknownCommand(err) {
 			err = &Error{Code: ExitUsage, Message: err.Error(), Hint: "run 'icore --help' to see the commands"}
 		}
-		code = writeError(stderr, err, app.JSON)
+		code = writeError(stderr, err, app.machine())
 	}
-	if latest := notifier.Result(); latest != "" && !app.JSON {
+	if latest := notifier.Result(); latest != "" && !app.machine() {
 		exe, _ := release.Executable()
 		fmt.Fprintf(stderr, "\nA new release of icore is available: %s -> %s\nTo upgrade, run: %s\n",
 			buildinfo.Version, latest, release.UpgradeHint(release.DetectInstallMethod(exe)))
 	}
 	return code
+}
+
+// updateCheckEnabled honours `icore config set update_check false`.
+func updateCheckEnabled() bool {
+	f, _, err := config.Load()
+	return err != nil || f.UpdateCheck == nil || *f.UpdateCheck
 }
 
 // skipsNotice is true for commands where an upgrade notice makes no sense.

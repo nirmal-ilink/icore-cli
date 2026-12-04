@@ -25,6 +25,7 @@ function Fail([string]$msg) { Write-Host "icore install: $msg" -ForegroundColor 
 
 $repo = 'nirmal-ilink/icore-cli'
 $base = if ($env:ICORE_RELEASES_URL) { $env:ICORE_RELEASES_URL.TrimEnd('/') } else { "https://github.com/$repo/releases" }
+if ($base -notmatch '^https://' -and $base -notmatch '^http://(127\.0\.0\.1|localhost)(:|/|$)') { Fail 'ICORE_RELEASES_URL must use https' }
 if (-not $InstallDir) { $InstallDir = Join-Path $env:LOCALAPPDATA 'Programs\icore' }
 
 # Windows PowerShell 5.1 defaults to old TLS versions.
@@ -71,17 +72,17 @@ try {
     if ($want -ne $got) { Fail "checksum mismatch for $asset (expected $want, got $got); nothing was installed" }
     Write-Host "Checksum verified (sha256 $got)."
 
+    # With cosign on PATH the signature is required: a missing bundle is a failure, not a skip.
     if ((Get-Command cosign -ErrorAction SilentlyContinue) -and $env:ICORE_SKIP_SIGNATURE -ne '1') {
         $bundle = Join-Path $tmp 'checksums.txt.sigstore.json'
-        $haveBundle = $true
-        try { Invoke-WebRequest -UseBasicParsing -Uri "$base/download/$Version/checksums.txt.sigstore.json" -OutFile $bundle } catch { $haveBundle = $false }
-        if ($haveBundle) {
-            & cosign verify-blob (Join-Path $tmp 'checksums.txt') --bundle $bundle `
-                --certificate-identity-regexp "^https://github.com/$repo/\.github/workflows/release\.yml@refs/tags/v" `
-                --certificate-oidc-issuer https://token.actions.githubusercontent.com *> $null
-            if ($LASTEXITCODE -ne 0) { Fail 'signature verification of checksums.txt failed; nothing was installed' }
-            Write-Host 'Signature verified (cosign, Sigstore).'
-        }
+        try { Invoke-WebRequest -UseBasicParsing -Uri "$base/download/$Version/checksums.txt.sigstore.json" -OutFile $bundle } catch { Fail 'the release has no signature bundle; nothing was installed' }
+        & cosign verify-blob (Join-Path $tmp 'checksums.txt') --bundle $bundle `
+            --certificate-identity-regexp "^https://github.com/$repo/\.github/workflows/release\.yml@refs/tags/v" `
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com *> $null
+        if ($LASTEXITCODE -ne 0) { Fail 'signature verification of checksums.txt failed; nothing was installed' }
+        Write-Host 'Signature verified (cosign, Sigstore).'
+    } else {
+        Write-Host 'Note: cosign not found, so only the checksum was checked. icore upgrade always verifies signatures.'
     }
 
     $unpacked = Join-Path $tmp 'unpacked'
@@ -93,25 +94,41 @@ try {
     $target = Join-Path $InstallDir 'icore.exe'
     $staged = Join-Path $InstallDir ".icore.new.$PID.exe"
     Copy-Item $newExe $staged -Force
-    if (Test-Path $target) {
+    $old = "$target.old"
+    $hadOld = Test-Path $target
+    if ($hadOld) {
         # A running icore.exe cannot be overwritten but can be renamed.
-        $old = "$target.old"
         Remove-Item $old -Force -ErrorAction SilentlyContinue
         Move-Item $target $old -Force
     }
-    Move-Item $staged $target -Force
+    try {
+        Move-Item $staged $target -Force
+    } catch {
+        # Put the working binary back rather than leave no icore at all.
+        if ($hadOld) { Move-Item $old $target -Force -ErrorAction SilentlyContinue }
+        Remove-Item $staged -Force -ErrorAction SilentlyContinue
+        Fail "could not install to ${target}: $($_.Exception.Message)"
+    }
 } finally {
     Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
 }
 
 Write-Host "Installed icore $Version to $target"
 if (-not $NoModifyPath) {
-    $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-    $entries = @($userPath -split ';' | Where-Object { $_ })
+    # Read and write the raw registry value: [Environment]::SetEnvironmentVariable would
+    # store PATH as REG_SZ and silently break entries such as %USERPROFILE%\bin.
+    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+    $raw = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    $entries = @($raw -split ';' | Where-Object { $_ })
     if ($entries -notcontains $InstallDir) {
-        [Environment]::SetEnvironmentVariable('Path', (($entries + $InstallDir) -join ';'), 'User')
+        $kind = if ($raw) { $key.GetValueKind('Path') } else { [Microsoft.Win32.RegistryValueKind]::ExpandString }
+        $key.SetValue('Path', (($entries + $InstallDir) -join ';'), $kind)
+        # Tell running programs (Explorer, new terminals) that the environment changed.
+        [Environment]::SetEnvironmentVariable('ICORE_INSTALL_PATH_REFRESH', '1', 'User')
+        [Environment]::SetEnvironmentVariable('ICORE_INSTALL_PATH_REFRESH', $null, 'User')
         Write-Host "Added $InstallDir to your user PATH (open a new terminal to pick it up)."
     }
+    $key.Close()
     if (($env:Path -split ';') -notcontains $InstallDir) { $env:Path = "$env:Path;$InstallDir" }
 }
 & $target version

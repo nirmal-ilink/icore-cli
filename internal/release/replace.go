@@ -70,12 +70,12 @@ func ReplaceExecutable(exe string, newBinary []byte) error {
 	tmpName := tmp.Name()
 	cleanup := func() { _ = os.Remove(tmpName) }
 	if _, err := tmp.Write(newBinary); err != nil {
-		tmp.Close()
+		_ = tmp.Close()
 		cleanup()
 		return err
 	}
 	if err := tmp.Sync(); err != nil {
-		tmp.Close()
+		_ = tmp.Close()
 		cleanup()
 		return err
 	}
@@ -83,7 +83,7 @@ func ReplaceExecutable(exe string, newBinary []byte) error {
 		cleanup()
 		return err
 	}
-	if err := os.Chmod(tmpName, 0o755); err != nil {
+	if err := os.Chmod(tmpName, 0o755); err != nil { // #nosec G302 -- an executable must be executable
 		cleanup()
 		return err
 	}
