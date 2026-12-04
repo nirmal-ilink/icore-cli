@@ -18,11 +18,11 @@ curl -fsSL https://icore.ilink-digital.com/install.sh | sh
 irm https://icore.ilink-digital.com/install.ps1 | iex
 ```
 
-**Homebrew (macOS and Linux)**
+**Homebrew (macOS)**
 
 ```sh
 brew tap nirmal-ilink/icore-cli https://github.com/nirmal-ilink/icore-cli
-brew install --cask icore
+brew install --cask nirmal-ilink/icore-cli/icore
 ```
 
 **Direct download:** pick the archive for your platform from [Releases](https://github.com/nirmal-ilink/icore-cli/releases), then check it against `checksums.txt`:
