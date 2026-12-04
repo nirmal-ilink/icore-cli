@@ -384,19 +384,26 @@ func TestReviewBulkApplyAndUndo(t *testing.T) {
 	}
 }
 
+// requireEvalSmoke refuses to start runs unless the fixtures are the eval smoke data.
+func requireEvalSmoke(t *testing.T) {
+	t.Helper()
+	var ent, con map[string]any
+	ok(t, &ent, "entity", "get", smokeEntity, "--json")
+	ok(t, &con, "connector", "get", smokeConnector, "--json")
+	if !strings.Contains(ent["name"].(string), "mdm_eval") || con["origin"] != "eval" {
+		t.Fatalf("refusing: %s / %s are not the eval smoke fixtures", smokeEntity, smokeConnector)
+	}
+}
+
 func TestRunStartAndCancel(t *testing.T) {
 	if !enabled("run") {
 		t.Skip("set ICORE_E2E_WRITES=run")
 	}
+	requireEvalSmoke(t)
 	var started map[string]any
 	r := icore(t, "", "run", "start", "--connector", smokeConnector, "--entity", smokeEntity, "--name", "icore-cli e2e start+cancel", "--json")
 	if r.code == 5 {
 		t.Skip("a run is already active on the smoke entity; not interfering with it")
-	}
-	var ent map[string]any
-	ok(t, &ent, "entity", "get", smokeEntity, "--json")
-	if !strings.Contains(ent["name"].(string), "mdm_eval") {
-		t.Fatalf("refusing: %s is not the eval smoke entity", smokeEntity)
 	}
 	if r.code != 0 {
 		t.Fatalf("run start: exit %d %s %s", r.code, r.stdout, r.stderr)
@@ -428,6 +435,7 @@ func TestRunFullSmokeWithWait(t *testing.T) {
 	if !enabled("fullrun") {
 		t.Skip("set ICORE_E2E_WRITES=fullrun")
 	}
+	requireEvalSmoke(t)
 	r := icore(t, "", "run", "start", "--connector", smokeConnector, "--entity", smokeEntity, "--name", "icore-cli e2e full run", "--wait", "--timeout", "40m", "--json")
 	var d map[string]any
 	_ = json.Unmarshal([]byte(r.stdout), &d)
