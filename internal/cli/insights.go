@@ -8,8 +8,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -17,6 +15,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/nirmal-ilink/icore-cli/internal/core/api"
+	"github.com/nirmal-ilink/icore-cli/internal/fsutil"
 )
 
 // float64Flag is an optional float flag (unset = nil).
@@ -72,7 +71,7 @@ only; eval and demo rows are left out). Metrics: ` + strings.Join(api.Metrics, "
 				return err
 			}
 			r, _, _, _ := app.Config()
-			out := metricsResult{}
+			out := api.MetricsResult{}
 			for _, m := range metrics {
 				rows, err := a.Metric(cmd.Context(), m, r.Profile.Domains)
 				if err != nil {
@@ -115,8 +114,6 @@ only; eval and demo rows are left out). Metrics: ` + strings.Join(api.Metrics, "
 	return cmd
 }
 
-var isoDate = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
-
 func auditFilterFlags(cmd *cobra.Command, f *api.AuditFilter) {
 	cmd.Flags().StringVar(&f.Since, "since", "", "from this date (YYYY-MM-DD)")
 	cmd.Flags().StringVar(&f.Until, "until", "", "up to this date (YYYY-MM-DD)")
@@ -126,16 +123,8 @@ func auditFilterFlags(cmd *cobra.Command, f *api.AuditFilter) {
 }
 
 func validateAudit(f api.AuditFilter) error {
-	for _, d := range []string{f.Since, f.Until} {
-		if d != "" && !isoDate.MatchString(d) {
-			return Usagef("dates must be YYYY-MM-DD, got %q", d)
-		}
-	}
-	if f.Module != "" && !oneOf(f.Module, "auth", "dashboard", "connectors", "pipeline", "match-review", "users", "steward", "system") {
-		return Usagef("unknown --module %q", f.Module)
-	}
-	if f.Status != "" && !oneOf(f.Status, "success", "failure", "warning") {
-		return Usagef("--status must be success, failure or warning")
+	if err := f.Validate(); err != nil {
+		return Usagef("%v", err)
 	}
 	return nil
 }
@@ -291,50 +280,23 @@ func csvRows(data []byte) (int, error) {
 	return n, nil
 }
 
-// writeFileAtomic writes via a temp file in the same folder and a rename, owner-only,
-// and refuses to replace an existing file (or a link) unless force is set.
+// writeFileAtomic writes an owner-only file atomically and refuses to replace an
+// existing file (or a link) unless force is set.
 func writeFileAtomic(path string, data []byte, force bool) error {
 	return writeFileAtomicMode(path, data, 0o600, force)
 }
 
-// writeFileAtomicMode is writeFileAtomic with the file's permissions given.
+// writeFileAtomicMode is writeFileAtomic with the file's permissions given, with the
+// refusals worded for the command line.
 func writeFileAtomicMode(path string, data []byte, mode os.FileMode, force bool) error {
-	if st, err := os.Lstat(path); err == nil {
-		if !force {
-			return Usagef("%s already exists; pass --force to overwrite it", path)
-		}
-		if st.Mode()&os.ModeSymlink != 0 || !st.Mode().IsRegular() {
-			return Usagef("%s is not a regular file; refusing to overwrite it", path)
-		}
+	err := fsutil.WriteAtomic(path, data, mode, force)
+	switch {
+	case errors.Is(err, fsutil.ErrExists):
+		return Usagef("%s already exists; pass --force to overwrite it", path)
+	case errors.Is(err, fsutil.ErrNotRegular):
+		return Usagef("%s is not a regular file; refusing to overwrite it", path)
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".icore-tmp-*")
-	if err != nil {
-		return err
-	}
-	name := tmp.Name()
-	if _, err := tmp.Write(data); err != nil {
-		_ = tmp.Close()
-		_ = os.Remove(name)
-		return err
-	}
-	if err := tmp.Sync(); err != nil {
-		_ = tmp.Close()
-		_ = os.Remove(name)
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		_ = os.Remove(name)
-		return err
-	}
-	if err := os.Chmod(name, mode); err != nil {
-		_ = os.Remove(name)
-		return err
-	}
-	if err := os.Rename(name, path); err != nil {
-		_ = os.Remove(name)
-		return err
-	}
-	return nil
+	return err
 }
 
 // neutraliseCSV prefixes cells that a spreadsheet would run as a formula (they start

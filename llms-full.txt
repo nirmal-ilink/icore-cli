@@ -1446,7 +1446,9 @@ source mappings. Only one run per connector (or entity) can be active; starting
 another exits 5 and names the active run.
 
 With --wait, icore follows the run until it finishes and exits 0 only if it
-succeeded. Ctrl-C stops waiting; the run keeps going on Databricks.
+succeeded; --json then prints the finished run, as icore run wait does (its
+schema is run_wait.schema.json). Ctrl-C stops waiting; the run keeps going on
+Databricks.
 
 Not retried automatically (iCORE has no idempotency key). If the connection
 drops, check with: icore run list --mine --status active
@@ -1508,13 +1510,14 @@ environment variables, the error object and the MCP tools. Name a command to get
 only that command.
 
 --format llms prints a short llms.txt index; --format llms-full prints every
-command's help as one plain-text document for language models.
+command's help as one plain-text document for language models; --format markdown
+prints the command reference (docs/reference.md).
 
 Usage: `icore schema [command...] [flags]`
 
 Flags:
 
-- `--format` (string): json, llms or llms-full (default json)
+- `--format` (string): json, llms, llms-full or markdown (the command reference) (default json)
 
 Examples:
 

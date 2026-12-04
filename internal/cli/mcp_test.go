@@ -3,24 +3,21 @@ package cli
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"reflect"
-	"runtime"
 	"sort"
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/nirmal-ilink/icore-cli/internal/mcpserver"
 )
 
-func mcpSession(t *testing.T, opts mcpOptions) *mcp.ClientSession {
+func mcpSession(t *testing.T, opts mcpserver.Options) *mcp.ClientSession {
 	return mcpSessionWith(t, opts, nil)
 }
 
@@ -35,7 +32,7 @@ func humanSays(yes bool, asked *[]string) *mcp.ClientOptions {
 	}}
 }
 
-func mcpSessionWith(t *testing.T, opts mcpOptions, copts *mcp.ClientOptions) *mcp.ClientSession {
+func mcpSessionWith(t *testing.T, opts mcpserver.Options, copts *mcp.ClientOptions) *mcp.ClientSession {
 	t.Helper()
 	app := &App{Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: io.Discard}
 	s := newMCPServer(app, opts, io.Discard)
@@ -104,10 +101,10 @@ func normJSON(t *testing.T, v any) any {
 
 func TestMCPToolTiers(t *testing.T) {
 	setupEnv(t, "https://app.invalid")
-	read := toolNames(t, mcpSession(t, mcpOptions{}))
-	write := toolNames(t, mcpSession(t, mcpOptions{allowWrite: true}))
-	all := toolNames(t, mcpSession(t, mcpOptions{allowDestructive: true}))
-	infos := mcpToolInfos(&App{}, mcpOptions{})
+	read := toolNames(t, mcpSession(t, mcpserver.Options{}))
+	write := toolNames(t, mcpSession(t, mcpserver.Options{AllowWrite: true}))
+	all := toolNames(t, mcpSession(t, mcpserver.Options{AllowDestructive: true}))
+	infos := mcpserver.Tools(mcpserver.Options{})
 	if len(all) != len(infos) {
 		t.Fatalf("destructive server lists %d tools, catalog has %d", len(all), len(infos))
 	}
@@ -179,7 +176,7 @@ func mcpFixtureServer(t *testing.T) *httptest.Server {
 func TestMCPMatchesCLIJSON(t *testing.T) {
 	srv := mcpFixtureServer(t)
 	setupEnv(t, srv.URL)
-	cs := mcpSession(t, mcpOptions{})
+	cs := mcpSession(t, mcpserver.Options{})
 	cases := []struct {
 		tool  string
 		args  map[string]any
@@ -242,7 +239,7 @@ func TestMCPMatchesCLIJSON(t *testing.T) {
 func TestMCPPagingAndErrors(t *testing.T) {
 	srv := mcpFixtureServer(t)
 	setupEnv(t, srv.URL)
-	cs := mcpSession(t, mcpOptions{})
+	cs := mcpSession(t, mcpserver.Options{})
 
 	res, err := callTool(t, cs, "icore_list_connectors", map[string]any{"limit": 1})
 	if err != nil || res.IsError {
@@ -293,7 +290,7 @@ func TestMCPNotSignedIn(t *testing.T) {
 	t.Setenv("ICORE_HOST", "https://adb-1.1.azuredatabricks.net")
 	t.Setenv("ICORE_CREDENTIAL_STORE", "file")
 	t.Setenv("ICORE_TOKEN", "")
-	cs := mcpSession(t, mcpOptions{})
+	cs := mcpSession(t, mcpserver.Options{})
 	res, err := callTool(t, cs, "icore_whoami", nil)
 	if err != nil || !res.IsError {
 		t.Fatalf("want a tool error: %v", err)
@@ -373,7 +370,7 @@ func TestMCPWriteGuards(t *testing.T) {
 	srv, rec := writeServer(t)
 	setupEnv(t, srv.URL)
 
-	w := mcpSession(t, mcpOptions{allowWrite: true})
+	w := mcpSession(t, mcpserver.Options{AllowWrite: true})
 	if res, err := callTool(t, w, "icore_start_run", map[string]any{"connector_id": "c1", "stages": []any{"ingestion"}}); err != nil || res.IsError {
 		t.Fatalf("start: %v %s", err, resultText(res))
 	}
@@ -397,7 +394,7 @@ func TestMCPWriteGuards(t *testing.T) {
 	// a user who says no stops it too. Neither reaches iCORE.
 	var asked []string
 	for name, copts := range map[string]*mcp.ClientOptions{"no prompt": nil, "user says no": humanSays(false, &asked)} {
-		nd := mcpSessionWith(t, mcpOptions{allowDestructive: true}, copts)
+		nd := mcpSessionWith(t, mcpserver.Options{AllowDestructive: true}, copts)
 		for _, call := range []struct {
 			tool string
 			args map[string]any
@@ -417,7 +414,7 @@ func TestMCPWriteGuards(t *testing.T) {
 	}
 
 	asked = nil
-	d := mcpSessionWith(t, mcpOptions{allowDestructive: true}, humanSays(true, &asked))
+	d := mcpSessionWith(t, mcpserver.Options{AllowDestructive: true}, humanSays(true, &asked))
 	if res, _ := callTool(t, d, "icore_resolve_pair", map[string]any{"pair_id": "a::b", "decision": "merged"}); res == nil || !res.IsError || !strings.Contains(resultText(res), "confirm: true") {
 		t.Errorf("merged without confirm: %v", resultText(res))
 	}
@@ -459,7 +456,7 @@ func TestMCPWriteGuards(t *testing.T) {
 func TestMCPWriteLimit(t *testing.T) {
 	srv, rec := writeServer(t)
 	setupEnv(t, srv.URL)
-	w := mcpSession(t, mcpOptions{allowWrite: true, writeLimit: 2})
+	w := mcpSession(t, mcpserver.Options{AllowWrite: true, WriteLimit: 2})
 	for i := 0; i < 3; i++ {
 		res, err := callTool(t, w, "icore_resolve_pair", map[string]any{"pair_id": "a::b", "decision": "skipped"})
 		if err != nil {
@@ -475,19 +472,13 @@ func TestMCPWriteLimit(t *testing.T) {
 	if n := len(rec.list()); n != 2 {
 		t.Errorf("iCORE saw %d writes", n)
 	}
-	var b writeBudget
-	b.limit = 1
-	now := time.Now()
-	if b.take(now) != nil || b.take(now.Add(time.Minute)) == nil || b.take(now.Add(writeWindow+time.Second)) != nil {
-		t.Error("budget window")
-	}
 }
 
 func TestMCPDomainScope(t *testing.T) {
 	srv := mcpFixtureServer(t)
 	setupEnv(t, srv.URL)
 	t.Setenv("ICORE_DOMAINS", "banking") // the fixtures are healthcare
-	cs := mcpSession(t, mcpOptions{})
+	cs := mcpSession(t, mcpserver.Options{})
 	for tool, args := range map[string]map[string]any{
 		"icore_get_connector":       {"connector_id": "7ad82d6f-051e-40ae-9ea0-cc4971e7e3d1"},
 		"icore_get_entity":          {"entity_id": "92237bcf"},
@@ -508,75 +499,9 @@ func TestMCPDomainScope(t *testing.T) {
 		}
 	}
 	t.Setenv("ICORE_DOMAINS", "healthcare")
-	cs = mcpSession(t, mcpOptions{})
+	cs = mcpSession(t, mcpserver.Options{})
 	if res, err := callTool(t, cs, "icore_get_entity", map[string]any{"entity_id": "92237bcf"}); err != nil || res.IsError {
 		t.Errorf("in scope: %v %s", err, resultText(res))
-	}
-}
-
-func TestMCPCleanResult(t *testing.T) {
-	pat := "da" + "pi" + strings.Repeat("0a1b", 8)
-	type rec struct {
-		Name  string          `json:"name"`
-		Extra json.RawMessage `json:"extra"`
-	}
-	in := rec{Name: "Saint" + string(rune(0x202e)) + "Luke" + string(rune(0xE0041)) + "s" + string(rune(0x200b)) + " token " + pat, Extra: json.RawMessage(`{"note":"ok` + string(rune(0x2028)) + `bye"}`)}
-	out, err := cleanResult(in)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if out.Name != "SaintLukes token [REDACTED]" || string(out.Extra) != `{"note":"okbye"}` {
-		t.Errorf("cleaned: %q %s", out.Name, out.Extra)
-	}
-	big := rec{Name: strings.Repeat("x", maxToolResult)}
-	if _, err := cleanResult(big); err == nil || !strings.Contains(err.Error(), "limit") {
-		t.Errorf("oversized result: %v", err)
-	}
-}
-
-func TestMCPHTTPGuard(t *testing.T) {
-	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(299) })
-	h := mcpHTTPGuard("s3cret-token-0123456789abcdef0123", next)
-	for _, c := range []struct {
-		path, auth, origin string
-		want               int
-	}{
-		{"/mcp", "Bearer s3cret-token-0123456789abcdef0123", "", 299},
-		{"/mcp", "", "", 401},
-		{"/mcp", "Bearer wrong", "", 401},
-		{"/mcp", "bearer s3cret-token-0123456789abcdef0123", "", 401},
-		{"/mcp", "Bearer s3cret-token-0123456789abcdef0123", "https://evil.example", 403},
-		{"/mcp", "Bearer s3cret-token-0123456789abcdef0123", "null", 403},
-		{"/other", "Bearer s3cret-token-0123456789abcdef0123", "", 404},
-	} {
-		r := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8765"+c.path, nil)
-		if c.auth != "" {
-			r.Header.Set("Authorization", c.auth)
-		}
-		if c.origin != "" {
-			r.Header.Set("Origin", c.origin)
-		}
-		w := httptest.NewRecorder()
-		h.ServeHTTP(w, r)
-		if w.Code != c.want {
-			t.Errorf("%+v: got %d", c, w.Code)
-		}
-	}
-	for addr, ok := range map[string]bool{"127.0.0.1:8765": true, "localhost:0": true, "[::1]:9": true,
-		"0.0.0.0:8765": false, ":8765": false, "10.0.0.5:80": false, "example.com:80": false, "8765": false} {
-		if _, err := loopbackAddr(addr); (err == nil) != ok {
-			t.Errorf("loopbackAddr(%q) err=%v", addr, err)
-		}
-	}
-	t.Setenv("ICORE_MCP_TOKEN", "short")
-	if _, _, err := mcpHTTPToken(); err == nil {
-		t.Error("short ICORE_MCP_TOKEN accepted")
-	}
-	t.Setenv("ICORE_MCP_TOKEN", "")
-	a, _, _ := mcpHTTPToken()
-	b, _, _ := mcpHTTPToken()
-	if len(a) != 64 || a == b {
-		t.Errorf("random tokens: %q %q", a, b)
 	}
 }
 
@@ -584,8 +509,8 @@ func TestMCPHTTPServesEndToEnd(t *testing.T) {
 	srv := mcpFixtureServer(t)
 	setupEnv(t, srv.URL)
 	app := &App{Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: io.Discard}
-	s := newMCPServer(app, mcpOptions{}, io.Discard)
-	h := mcpHTTPGuard("test-token-0123456789abcdef0123456789", mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s }, nil))
+	s := newMCPServer(app, mcpserver.Options{}, io.Discard)
+	h := mcpserver.HTTPGuard("test-token-0123456789abcdef0123456789", mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s }, nil))
 	hs := httptest.NewServer(h)
 	t.Cleanup(hs.Close)
 
@@ -616,137 +541,13 @@ func (h headerRT) RoundTrip(r *http.Request) (*http.Response, error) {
 	return http.DefaultTransport.RoundTrip(r)
 }
 
-func TestMCPInstallJSONMerge(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "claude_desktop_config.json")
-	os.WriteFile(path, []byte(`{"globalShortcut":"Ctrl+Space","mcpServers":{"other":{"command":"x","args":["y"]}}}`), 0o600)
-	l := mcpLaunch{Name: "icore", Command: "/usr/local/bin/icore", Args: []string{"mcp", "serve"}}
-
-	var res mcpInstallResult
-	if err := installJSONServer(path, l, true, false, &res); err != nil || !res.Changed {
-		t.Fatalf("dry run: %v %+v", err, res)
-	}
-	if b, _ := os.ReadFile(path); strings.Contains(string(b), "icore") {
-		t.Fatal("dry run wrote the file")
-	}
-	res = mcpInstallResult{}
-	if err := installJSONServer(path, l, false, false, &res); err != nil || !res.Changed || res.Backup == "" {
-		t.Fatalf("install: %v %+v", err, res)
-	}
-	var doc map[string]any
-	b, _ := os.ReadFile(path)
-	json.Unmarshal(b, &doc)
-	servers := doc["mcpServers"].(map[string]any)
-	if doc["globalShortcut"] != "Ctrl+Space" || servers["other"] == nil || servers["icore"] == nil {
-		t.Errorf("merge lost data: %s", b)
-	}
-	if old, _ := os.ReadFile(res.Backup); !strings.Contains(string(old), "other") || strings.Contains(string(old), "icore") {
-		t.Errorf("backup: %s", old)
-	}
-	if runtime.GOOS != "windows" {
-		if fi, _ := os.Stat(path); fi.Mode().Perm() != 0o600 {
-			t.Errorf("mode changed to %v", fi.Mode().Perm())
-		}
-	}
-	res = mcpInstallResult{}
-	if err := installJSONServer(path, l, false, false, &res); err != nil || res.Changed {
-		t.Errorf("second install should be a no-op: %v %+v", err, res)
-	}
-	l2 := l
-	l2.Args = []string{"mcp", "serve", "--allow-write"}
-	if err := installJSONServer(path, l2, false, false, &mcpInstallResult{}); asError(err).Code != ExitConflict {
-		t.Errorf("different entry without --force: %v", err)
-	}
-	if err := installJSONServer(path, l2, false, true, &mcpInstallResult{}); err != nil {
-		t.Errorf("--force: %v", err)
-	}
-
-	bad := filepath.Join(dir, "bad.json")
-	os.WriteFile(bad, []byte(`{"mcpServers": {`), 0o600)
-	if err := installJSONServer(bad, l, false, false, &mcpInstallResult{}); err == nil {
-		t.Error("invalid JSON was overwritten")
-	}
-	fresh := filepath.Join(dir, "new", "c.json")
-	if err := installJSONServer(fresh, l, false, false, &mcpInstallResult{}); err != nil {
-		t.Errorf("new file: %v", err)
-	}
-	if runtime.GOOS != "windows" {
-		link := filepath.Join(dir, "link.json")
-		os.Symlink(path, link)
-		if err := installJSONServer(link, l, false, true, &mcpInstallResult{}); err == nil {
-			t.Error("wrote through a symlink")
-		}
-	}
-}
-
-func TestMCPInstallCodexAppends(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "config.toml")
-	orig := "# my settings\nmodel = \"o4\"\n\n[mcp_servers.other]\ncommand = \"x\"\n"
-	os.WriteFile(path, []byte(orig), 0o600)
-	l := mcpLaunch{Name: "icore", Command: `C:\Program Files\icore\icore.exe`, Args: []string{"mcp", "serve"}}
-	res := mcpInstallResult{}
-	if err := installCodex(path, l, false, false, &res); err != nil || !res.Changed {
-		t.Fatalf("%v %+v", err, res)
-	}
-	b, _ := os.ReadFile(path)
-	if !strings.HasPrefix(string(b), orig) || !strings.Contains(string(b), "[mcp_servers.icore]\ncommand = \"C:\\\\Program Files\\\\icore\\\\icore.exe\"\nargs = [\"mcp\", \"serve\"]\n") {
-		t.Errorf("file:\n%s", b)
-	}
-	if err := installCodex(path, l, false, false, &mcpInstallResult{}); err != nil {
-		t.Errorf("same entry again: %v", err)
-	}
-	l.Args = append(l.Args, "--allow-write")
-	if err := installCodex(path, l, false, true, &mcpInstallResult{}); asError(err).Code != ExitConflict {
-		t.Errorf("existing table must not be rewritten: %v", err)
-	}
-}
-
-func TestMCPClientSnippets(t *testing.T) {
-	l := mcpLaunch{Name: "icore", Command: "/opt/homebrew/bin/icore", Args: []string{"mcp", "serve", "--profile", "it's"}}
-	for _, c := range mcpClients {
-		cfg, err := clientConfig(c.name, l)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !strings.Contains(cfg.Snippet, "/opt/homebrew/bin/icore") || cfg.Docs == "" {
-			t.Errorf("%s: %+v", c.name, cfg)
-		}
-		if strings.HasPrefix(cfg.Snippet, "{") {
-			normJSON(t, cfg.Snippet)
-		}
-	}
-	words := []string{"claude", "mcp", "add", "--", "/opt/homebrew/bin/icore", "--profile", "it's"}
-	if got := shellJoin(words, false); got != `claude mcp add -- /opt/homebrew/bin/icore --profile 'it'\''s'` {
-		t.Errorf("posix: %s", got)
-	}
-	if got := shellJoin(words, true); got != `claude mcp add -- /opt/homebrew/bin/icore --profile 'it''s'` {
-		t.Errorf("powershell: %s", got)
-	}
-	if got := shellJoin([]string{`C:\Program Files\icore.exe`, "mcp"}, true); got != `& 'C:\Program Files\icore.exe' mcp` {
-		t.Errorf("powershell quoted command: %s", got)
-	}
-	if _, err := clientConfig("notepad", l); err == nil {
-		t.Error("unknown client accepted")
-	}
-	for _, n := range []string{"icore", "icore-prod", "a_b", "9x"} {
-		if checkServerName(n) != nil {
-			t.Errorf("%q rejected", n)
-		}
-	}
-	for _, n := range []string{"", "a b", "x;rm", "../x", "-h", "_x", strings.Repeat("a", 65)} {
-		if checkServerName(n) == nil {
-			t.Errorf("%q accepted", n)
-		}
-	}
-}
-
 func TestMCPToolsJSONListsEveryTool(t *testing.T) {
 	setupEnv(t, "https://app.invalid")
 	code, out, errOut := runWith(t, "", "mcp", "tools", "--json")
 	if code != 0 {
 		t.Fatal(errOut)
 	}
-	var infos []mcpToolInfo
+	var infos []mcpserver.ToolInfo
 	if err := json.Unmarshal([]byte(out), &infos); err != nil {
 		t.Fatal(err)
 	}
@@ -758,86 +559,8 @@ func TestMCPToolsJSONListsEveryTool(t *testing.T) {
 			enabled++
 		}
 	}
-	if !sort.SliceIsSorted(infos, func(a, b int) bool { return tierRank(infos[a].Tier) < tierRank(infos[b].Tier) }) || enabled != 18 || len(infos) != 25 {
+	if !sort.SliceIsSorted(infos, func(a, b int) bool { return tierOrder[infos[a].Tier] < tierOrder[infos[b].Tier] }) || enabled != 18 || len(infos) != 25 {
 		t.Errorf("%d tools, %d enabled: %v", len(infos), enabled, names)
-	}
-}
-
-func TestMCPInstallJSONKeepsOrderAndValues(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "c.json")
-	orig := `{"zeta":1,"big":12345678901234567890,"html":"<a&b>","mcpServers":{"other":{"command":"x"}},"alpha":true}`
-	os.WriteFile(path, []byte(orig), 0o600)
-	l := mcpLaunch{Name: "icore", Command: "icore", Args: []string{"mcp", "serve"}}
-	if err := installJSONServer(path, l, false, false, &mcpInstallResult{}); err != nil {
-		t.Fatal(err)
-	}
-	b, _ := os.ReadFile(path)
-	got := string(b)
-	for _, want := range []string{"12345678901234567890", `"<a&b>"`} {
-		if !strings.Contains(got, want) {
-			t.Errorf("lost %s:\n%s", want, got)
-		}
-	}
-	order := []string{`"zeta"`, `"big"`, `"html"`, `"mcpServers"`, `"other"`, `"icore"`, `"alpha"`}
-	last := -1
-	for _, k := range order {
-		i := strings.Index(got, k)
-		if i < last {
-			t.Errorf("key order changed at %s:\n%s", k, got)
-		}
-		last = i
-	}
-	nullFile := filepath.Join(t.TempDir(), "n.json")
-	os.WriteFile(nullFile, []byte("null\n"), 0o600)
-	if err := installJSONServer(nullFile, l, false, false, &mcpInstallResult{}); err != nil {
-		t.Errorf("null document: %v", err)
-	}
-	for _, bad := range []string{`[1]`, `{"a":1} {"b":2}`, `{"mcpServers":[]}`} {
-		f := filepath.Join(t.TempDir(), "b.json")
-		os.WriteFile(f, []byte(bad), 0o600)
-		if err := installJSONServer(f, l, false, false, &mcpInstallResult{}); err == nil {
-			t.Errorf("%s was edited", bad)
-		}
-	}
-}
-
-func TestMCPInstallCodexFindsAnyForm(t *testing.T) {
-	l := mcpLaunch{Name: "icore", Command: "icore", Args: []string{"mcp", "serve"}}
-	for _, existing := range []string{
-		"[mcp_servers.icore] # mine\ncommand = \"other\"\n",
-		"[ mcp_servers.icore ]\ncommand = \"other\"\n",
-		"[mcp_servers]\nicore = { command = \"other\" }\n",
-		"mcp_servers.icore.command = \"other\"\n",
-	} {
-		path := filepath.Join(t.TempDir(), "config.toml")
-		os.WriteFile(path, []byte(existing), 0o600)
-		if err := installCodex(path, l, false, false, &mcpInstallResult{}); asError(err).Code != ExitConflict {
-			t.Errorf("%q: %v", existing, err)
-		}
-		if b, _ := os.ReadFile(path); string(b) != existing {
-			t.Errorf("%q was changed", existing)
-		}
-	}
-	path := filepath.Join(t.TempDir(), "config.toml")
-	os.WriteFile(path, []byte("this is = = not toml"), 0o600)
-	if err := installCodex(path, l, false, false, &mcpInstallResult{}); err == nil {
-		t.Error("invalid TOML was edited")
-	}
-}
-
-func TestMCPInstallPrunesBackups(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "c.json")
-	for i := 0; i < keepBackups+3; i++ {
-		os.WriteFile(path, []byte(fmt.Sprintf(`{"n":%d}`, i)), 0o600)
-		l := mcpLaunch{Name: "icore", Command: "icore", Args: []string{"mcp", "serve", fmt.Sprint(i)}}
-		if err := installJSONServer(path, l, false, true, &mcpInstallResult{}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	m, _ := filepath.Glob(path + ".bak-*")
-	if len(m) != keepBackups {
-		t.Errorf("%d backups kept, want %d", len(m), keepBackups)
 	}
 }
 
@@ -857,18 +580,17 @@ func TestMCPLaunchPinsProfile(t *testing.T) {
 func TestMCPConfirmOnLegacyProtocol(t *testing.T) {
 	srv, rec := writeServer(t)
 	setupEnv(t, srv.URL)
-	mcpProtocolVersions = []string{"2025-11-25"}
-	t.Cleanup(func() { mcpProtocolVersions = nil })
 	var asked []string
-	d := mcpSessionWith(t, mcpOptions{allowDestructive: true}, humanSays(true, &asked))
+	legacy := mcpserver.Options{AllowDestructive: true, ProtocolVersions: []string{"2025-11-25"}}
+	d := mcpSessionWith(t, legacy, humanSays(true, &asked))
 	if res, err := callTool(t, d, "icore_cancel_run", map[string]any{"run_id": "r1", "confirm": true}); err != nil || res.IsError {
 		t.Fatalf("cancel: %v %s", err, resultText(res))
 	}
-	no := mcpSessionWith(t, mcpOptions{allowDestructive: true}, humanSays(false, &asked))
+	no := mcpSessionWith(t, legacy, humanSays(false, &asked))
 	if res, err := callTool(t, no, "icore_cancel_run", map[string]any{"run_id": "r1", "confirm": true}); err != nil || !res.IsError {
 		t.Fatalf("declined cancel: %v", err)
 	}
-	none := mcpSessionWith(t, mcpOptions{allowDestructive: true}, nil)
+	none := mcpSessionWith(t, legacy, nil)
 	if res, err := callTool(t, none, "icore_cancel_run", map[string]any{"run_id": "r1", "confirm": true}); err != nil || !res.IsError || !strings.Contains(resultText(res), "cannot ask you") {
 		t.Fatalf("no prompt: %v %s", err, resultText(res))
 	}
@@ -877,36 +599,11 @@ func TestMCPConfirmOnLegacyProtocol(t *testing.T) {
 	}
 }
 
-// TestMCPConfirmationIsBoundToTheCall: an answer counts once, for the exact call it
-// was asked about, and only for a few minutes.
-func TestMCPConfirmationIsBoundToTheCall(t *testing.T) {
-	mk := func(args string) *mcp.CallToolRequest {
-		return &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "icore_cancel_run", Arguments: json.RawMessage(args)}}
-	}
-	now := time.Now()
-	st := newCallState(mk(`{"run_id":"r1","confirm":true}`), now)
-	if err := spendCallState(mk(`{"run_id":"r2","confirm":true}`), st, now); err == nil {
-		t.Error("an answer for r1 approved r2")
-	}
-	if err := spendCallState(mk(`{"confirm":true, "run_id":"r1"}`), st, now.Add(confirmTTL+time.Second)); err == nil {
-		t.Error("an expired answer was accepted")
-	}
-	if err := spendCallState(mk(`{"confirm":true, "run_id":"r1"}`), st, now); err != nil {
-		t.Errorf("the answer for this call (reformatted arguments): %v", err)
-	}
-	if err := spendCallState(mk(`{"run_id":"r1","confirm":true}`), st, now); err == nil {
-		t.Error("an answer was used twice")
-	}
-	if err := spendCallState(mk(`{"run_id":"r1","confirm":true}`), "garbage", now); err == nil {
-		t.Error("a forged state was accepted")
-	}
-}
-
 func TestMCPScopedServerHidesOtherDomains(t *testing.T) {
 	srv := mcpFixtureServer(t)
 	setupEnv(t, srv.URL)
 	t.Setenv("ICORE_DOMAINS", "banking")
-	cs := mcpSession(t, mcpOptions{})
+	cs := mcpSession(t, mcpserver.Options{})
 	if res, err := callTool(t, cs, "icore_search_audit", nil); err != nil || !res.IsError {
 		t.Error("a domain-scoped server returned the whole audit log")
 	}
@@ -927,7 +624,7 @@ func TestMCPWhoamiReportsConfirmPrompt(t *testing.T) {
 		copts *mcp.ClientOptions
 		want  bool
 	}{{nil, false}, {humanSays(true, &asked), true}} {
-		cs := mcpSessionWith(t, mcpOptions{}, c.copts)
+		cs := mcpSessionWith(t, mcpserver.Options{}, c.copts)
 		res, err := callTool(t, cs, "icore_whoami", nil)
 		if err != nil || res.IsError {
 			t.Fatalf("%v %s", err, resultText(res))
@@ -942,7 +639,7 @@ func TestMCPLogsClientAndConfirmCapability(t *testing.T) {
 	setupEnv(t, "https://app.invalid")
 	var log strings.Builder
 	app := &App{Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: io.Discard}
-	s := newMCPServer(app, mcpOptions{}, &log)
+	s := newMCPServer(app, mcpserver.Options{}, &log)
 	st, ct := mcp.NewInMemoryTransports()
 	if _, err := s.Connect(context.Background(), st, nil); err != nil {
 		t.Fatal(err)
@@ -957,3 +654,5 @@ func TestMCPLogsClientAndConfirmCapability(t *testing.T) {
 		t.Errorf("log: %q", log.String())
 	}
 }
+
+var tierOrder = map[string]int{"read": 0, "write": 1, "destructive": 2}

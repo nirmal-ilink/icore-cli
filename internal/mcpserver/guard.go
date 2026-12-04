@@ -1,4 +1,4 @@
-package cli
+package mcpserver
 
 import (
 	"context"
@@ -17,6 +17,7 @@ import (
 
 	"github.com/nirmal-ilink/icore-cli/internal/core/api"
 	"github.com/nirmal-ilink/icore-cli/internal/core/auth"
+	"github.com/nirmal-ilink/icore-cli/internal/core/errs"
 	"github.com/nirmal-ilink/icore-cli/internal/core/redact"
 )
 
@@ -29,7 +30,7 @@ import (
 // ---- write budget -----------------------------------------------------------------
 
 const (
-	defaultWriteLimit = 30
+	DefaultWriteLimit = 30
 	writeWindow       = 10 * time.Minute
 )
 
@@ -45,7 +46,7 @@ func (b *writeBudget) take(now time.Time) error {
 	defer b.mu.Unlock()
 	limit := b.limit
 	if limit == 0 {
-		limit = defaultWriteLimit
+		limit = DefaultWriteLimit
 	}
 	keep := b.calls[:0]
 	for _, t := range b.calls {
@@ -56,7 +57,7 @@ func (b *writeBudget) take(now time.Time) error {
 	b.calls = keep
 	if len(b.calls) >= limit {
 		wait := writeWindow - now.Sub(b.calls[0])
-		return &Error{Code: ExitRetryable, Retryable: true,
+		return &errs.Error{Code: errs.Retryable, Retryable: true,
 			Message: fmt.Sprintf("write limit reached: %d write calls in %s", limit, writeWindow),
 			Hint:    fmt.Sprintf("ask the user; the next write is allowed in %s (the server's --write-limit sets this)", wait.Round(time.Second))}
 	}
@@ -131,7 +132,7 @@ func newCallState(req *mcp.CallToolRequest, now time.Time) string {
 // spendCallState accepts a state once, for the same call, before it expires.
 func spendCallState(req *mcp.CallToolRequest, state string, now time.Time) error {
 	parts := strings.Split(state, ".")
-	bad := &Error{Code: ExitUsage, Message: "the confirmation does not belong to this call; nothing was changed"}
+	bad := &errs.Error{Code: errs.Usage, Message: "the confirmation does not belong to this call; nothing was changed"}
 	if len(parts) != 3 {
 		return bad
 	}
@@ -143,10 +144,10 @@ func spendCallState(req *mcp.CallToolRequest, state string, now time.Time) error
 		return bad
 	}
 	if now.Unix() > exp {
-		return &Error{Code: ExitUsage, Message: "the confirmation expired; nothing was changed", Hint: "call the tool again to ask the user again"}
+		return &errs.Error{Code: errs.Usage, Message: "the confirmation expired; nothing was changed", Hint: "call the tool again to ask the user again"}
 	}
 	if _, used := usedStates.LoadOrStore(parts[0], exp); used {
-		return &Error{Code: ExitUsage, Message: "this confirmation was already used; nothing was changed", Hint: "call the tool again to ask the user again"}
+		return &errs.Error{Code: errs.Usage, Message: "this confirmation was already used; nothing was changed", Hint: "call the tool again to ask the user again"}
 	}
 	return nil
 }
@@ -156,13 +157,13 @@ func spendCallState(req *mcp.CallToolRequest, state string, now time.Time) error
 // confirm: true is not enough for a destructive call.
 func confirmWithHuman(ctx context.Context, question, cliEquivalent string) error {
 	req, _ := ctx.Value(requestKey{}).(*mcp.CallToolRequest)
-	refuse := &Error{Code: ExitUsage,
+	refuse := &errs.Error{Code: errs.Usage,
 		Message: "this MCP client cannot ask you to confirm, so icore will not make this change for the agent",
 		Hint:    "run it yourself with the CLI: " + cliEquivalent}
 	if req == nil || req.Session == nil || req.Params == nil {
 		return refuse
 	}
-	declined := &Error{Code: ExitError, Message: "the user did not confirm; nothing was changed", Hint: "do not retry unless the user asks"}
+	declined := &errs.Error{Code: errs.General, Message: "the user did not confirm; nothing was changed", Hint: "do not retry unless the user asks"}
 	answered := func(r *mcp.ElicitResult) error {
 		if r != nil && r.Action == "accept" && r.Content["confirm"] == true {
 			return nil
@@ -189,14 +190,14 @@ func confirmWithHuman(ctx context.Context, question, cliEquivalent string) error
 	case strings.Contains(err.Error(), "does not support elicitation") || strings.Contains(err.Error(), `does not support "form"`):
 		return refuse
 	}
-	return &Error{Code: ExitError, Message: "asking for confirmation failed: " + err.Error(), Hint: "nothing was changed"}
+	return &errs.Error{Code: errs.General, Message: "asking for confirmation failed: " + err.Error(), Hint: "nothing was changed"}
 }
 
 // ---- domain scope -----------------------------------------------------------------
 
 // inScope refuses objects outside the server's --domain scope. With no scope every
 // domain is allowed; with a scope, an object whose domain is unknown is refused.
-func (h *mcpHost) inScope(what, domain string) error {
+func (h *toolHost) inScope(what, domain string) error {
 	scope := h.domains()
 	if len(scope) == 0 {
 		return nil
@@ -206,13 +207,13 @@ func (h *mcpHost) inScope(what, domain string) error {
 			return nil
 		}
 	}
-	return &Error{Code: ExitNotFound,
+	return &errs.Error{Code: errs.NotFound,
 		Message: fmt.Sprintf("%s is outside this server's domain scope (%s)", what, strings.Join(scope, ", "))}
 }
 
-func (h *mcpHost) scoped() bool { return len(h.domains()) > 0 }
+func (h *toolHost) scoped() bool { return len(h.domains()) > 0 }
 
-func (h *mcpHost) checkConnector(ctx context.Context, a *api.API, id string) (*api.Connector, error) {
+func (h *toolHost) checkConnector(ctx context.Context, a *api.API, id string) (*api.Connector, error) {
 	c, err := a.Connector(ctx, id)
 	if err != nil {
 		return nil, err
@@ -220,7 +221,7 @@ func (h *mcpHost) checkConnector(ctx context.Context, a *api.API, id string) (*a
 	return c, h.inScope("connector "+id, c.Domain)
 }
 
-func (h *mcpHost) checkEntity(ctx context.Context, a *api.API, id string) error {
+func (h *toolHost) checkEntity(ctx context.Context, a *api.API, id string) error {
 	if !h.scoped() {
 		return nil
 	}
@@ -231,7 +232,7 @@ func (h *mcpHost) checkEntity(ctx context.Context, a *api.API, id string) error 
 	return h.inScope("entity "+id, e.Domain)
 }
 
-func (h *mcpHost) checkRun(ctx context.Context, a *api.API, id string) (*api.RunDetail, error) {
+func (h *toolHost) checkRun(ctx context.Context, a *api.API, id string) (*api.RunDetail, error) {
 	r, err := a.Run(ctx, id)
 	if err != nil || !h.scoped() {
 		return r, err
@@ -247,7 +248,7 @@ func (h *mcpHost) checkRun(ctx context.Context, a *api.API, id string) (*api.Run
 	return r, err
 }
 
-func (h *mcpHost) checkPair(ctx context.Context, a *api.API, pairID, runID string) error {
+func (h *toolHost) checkPair(ctx context.Context, a *api.API, pairID, runID string) error {
 	if !h.scoped() {
 		return nil
 	}
@@ -280,7 +281,7 @@ func cleanResult[T any](v T) (T, error) {
 		return v, err
 	}
 	if len(b) > maxToolResult {
-		return v, &Error{Code: ExitUsage,
+		return v, &errs.Error{Code: errs.Usage,
 			Message: fmt.Sprintf("the result is %d KiB, over the %d KiB limit for one tool call", len(b)>>10, maxToolResult>>10),
 			Hint:    "narrow the request: a lower limit, more filters, or fewer metrics"}
 	}

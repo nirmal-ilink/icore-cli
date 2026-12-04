@@ -2,15 +2,35 @@
 
 The command-line tool for **iCORE**, iLink's entity resolution platform.
 
-> **Status: v0.2.x.** Install, sign-in, configuration, `doctor`, and the core iCORE workflow are done: connectors, pipeline runs, master entities, golden records, match review, metrics and the audit log. See [CHANGELOG.md](CHANGELOG.md).
+Connect sources, run pipelines, review matches, read golden records, metrics and the audit log, from a terminal, a CI job or an AI agent. icore acts as you: iCORE's own role checks apply.
 
-## Quickstart
+Releases are signed, every command has a stable `--json` contract and documented exit codes, and each release is tested end to end against a live iCORE ([verification report](docs/verification/REPORT.md)). See [CHANGELOG.md](CHANGELOG.md) for what's new.
+
+## 60-second quickstart
 
 ```sh
-icore init      # app URL, sign-in in your browser, default domains
-icore doctor    # checks config, network, clock, credential and the iCORE API
-icore auth status
+# 1. Install (macOS, Linux; Windows: see Install below)
+curl -fsSL https://github.com/nirmal-ilink/icore-cli/releases/latest/download/install.sh | sh
+
+# 2. Point it at your iCORE app and sign in (your browser opens)
+icore init
+
+# 3. Check everything is reachable, then look around
+icore doctor
+icore run list --limit 5
+icore review stats
 ```
+
+## Documentation
+
+| | |
+|---|---|
+| [Command reference](docs/reference.md) | Every command, flag, example and exit code, generated from the code |
+| [CI and automation](docs/ci.md) | Service principals and ready-to-use GitHub Actions, GitLab and Azure Pipelines jobs |
+| [AI agents](docs/mcp.md) | MCP server, client setup, Agent Skill |
+| [JSON output](docs/json/README.md) | The schema of every command's `--json` output |
+| [Versioning and deprecation](docs/versioning.md) | What may change and how you are warned |
+| [Architecture](docs/architecture.md), [Contributing](CONTRIBUTING.md), [Security](SECURITY.md) | Working on icore |
 
 ## Install
 
@@ -108,10 +128,10 @@ icore
 ├── domain     list
 ├── mcp        serve [--allow-write] [--http] | tools | config <client> | install <client>
 ├── skill      install | show
-└── schema     [command...] [--format json|llms|llms-full]
+└── schema     [command...] [--format json|llms|llms-full|markdown]
 ```
 
-Every command has `--help` with examples. Use `icore <command> --help`.
+Every command has `--help` with examples (`icore <command> --help`). The full reference is [docs/reference.md](docs/reference.md).
 
 **A typical session**
 
@@ -192,7 +212,7 @@ icore auth logout   # removes the stored credential from this machine
 
 Tokens are kept in the OS keychain: macOS Keychain, Windows Credential Manager, or Linux Secret Service. Without a keychain (headless Linux), icore warns you and uses `credentials.json` in its state directory. That file is readable only by you: `0600`, and an owner-only ACL on Windows. Access tokens renew automatically. A stored sign-in is tied to the app it was made for.
 
-**Service principal for CI.** The service principal needs:
+**Service principal for CI.** Full setup and pipeline examples are in [docs/ci.md](docs/ci.md). The service principal needs:
 - the `workspace-access` entitlement
 - **CAN USE** on the iCORE Databricks App
 - an iCORE role (a `platform_users` row keyed by its application id, which is what Databricks forwards as its email)
@@ -284,6 +304,10 @@ Homebrew installs upgrade with `brew upgrade --cask icore` and uninstall with `b
 
 icore checks for a new release at most once a day and prints a one-line notice on stderr. It never checks in CI (`CI`, `GITHUB_ACTIONS` and similar variables) or when stderr is not a terminal. `icore doctor` also checks, unless you turn checks off. To turn them off, set `ICORE_NO_UPDATE_NOTIFIER=1` or `ICORE_TELEMETRY=0`, or run `icore config set update_check false`.
 
+## Versioning
+
+icore follows Semantic Versioning. Commands, flags, exit codes, `--json` fields and MCP tools are the public contract; a breaking change is announced as deprecated first, warned about on stderr, and removed no earlier than one minor release and 90 days later. Details: [docs/versioning.md](docs/versioning.md).
+
 ## Exit codes
 
 | Code | Meaning |
@@ -309,3 +333,5 @@ go build ./cmd/icore
 go test ./...
 goreleaser release --snapshot --clean --skip=sign,sbom   # full cross-platform build into dist/
 ```
+
+Tests, golden files, end-to-end tests and releases: [CONTRIBUTING.md](CONTRIBUTING.md). How the code is organised: [docs/architecture.md](docs/architecture.md).

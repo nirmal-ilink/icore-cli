@@ -138,7 +138,9 @@ source mappings. Only one run per connector (or entity) can be active; starting
 another exits 5 and names the active run.
 
 With --wait, icore follows the run until it finishes and exits 0 only if it
-succeeded. Ctrl-C stops waiting; the run keeps going on Databricks.
+succeeded; --json then prints the finished run, as icore run wait does (its
+schema is run_wait.schema.json). Ctrl-C stops waiting; the run keeps going on
+Databricks.
 
 Not retried automatically (iCORE has no idempotency key). If the connection
 drops, check with: icore run list --mine --status active

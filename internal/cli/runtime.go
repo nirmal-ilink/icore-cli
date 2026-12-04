@@ -13,6 +13,7 @@ import (
 	"github.com/nirmal-ilink/icore-cli/internal/core/auth"
 	"github.com/nirmal-ilink/icore-cli/internal/core/client"
 	"github.com/nirmal-ilink/icore-cli/internal/core/config"
+	"github.com/nirmal-ilink/icore-cli/internal/core/errs"
 	"github.com/nirmal-ilink/icore-cli/internal/core/paths"
 )
 
@@ -163,26 +164,7 @@ func profileFlag(name string) string {
 }
 
 // fromClientError maps a client.Error to the CLI error and exit code.
-func fromClientError(e *client.Error) *Error {
-	out := &Error{Message: e.Message, Hint: e.Hint, RequestID: e.RequestID, Retryable: e.Retryable(), Err: e}
-	switch e.Kind {
-	case client.KindAuth, client.KindForbidden:
-		out.Code = ExitAuth
-	case client.KindNotFound:
-		out.Code = ExitNotFound
-	case client.KindConflict:
-		out.Code = ExitConflict
-	case client.KindValidation:
-		out.Code = ExitUsage
-	case client.KindRetryable, client.KindUnavailable:
-		out.Code = ExitRetryable
-	case client.KindNetwork:
-		out.Code = ExitNetwork
-	default:
-		out.Code = ExitError
-	}
-	return out
-}
+func fromClientError(e *client.Error) *Error { return errs.FromClient(e) }
 
 // stateDirOrEmpty returns the state directory, or "" if it cannot be determined.
 func stateDirOrEmpty() string {

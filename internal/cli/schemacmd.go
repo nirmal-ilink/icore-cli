@@ -10,6 +10,8 @@ import (
 	"github.com/spf13/pflag"
 
 	"github.com/nirmal-ilink/icore-cli/internal/buildinfo"
+	"github.com/nirmal-ilink/icore-cli/internal/contract"
+	"github.com/nirmal-ilink/icore-cli/internal/mcpserver"
 )
 
 // `icore schema` describes the whole CLI as data, for agents and tooling: every
@@ -149,7 +151,7 @@ func buildCLISchema(app *App, root *cobra.Command) cliSchema {
 		HelpTopics:    []helpTopic{},
 		ExitCodes:     exitCodeInfos,
 		Environment:   envVarInfos,
-		ErrorSchema:   jsonSchemaFor(jsonError{}),
+		ErrorSchema:   contract.Schema(jsonError{}),
 		MCPTools:      []mcpToolSchema{},
 	}
 	walk(root, func(c *cobra.Command) {
@@ -169,13 +171,13 @@ func buildCLISchema(app *App, root *cobra.Command) cliSchema {
 			}
 		}
 		if v, ok := outputContract[cs.Path]; ok {
-			cs.OutputSchema = jsonSchemaFor(v)
+			cs.OutputSchema = contract.Schema(v)
 		}
 		s.Commands = append(s.Commands, cs)
 	})
 	sort.Slice(s.Commands, func(i, j int) bool { return s.Commands[i].Path < s.Commands[j].Path })
 	sort.Slice(s.HelpTopics, func(i, j int) bool { return s.HelpTopics[i].Name < s.HelpTopics[j].Name })
-	for _, t := range mcpToolInfos(app, mcpOptions{allowDestructive: true}) {
+	for _, t := range mcpserver.Tools(mcpserver.Options{AllowDestructive: true}) {
 		s.MCPTools = append(s.MCPTools, mcpToolSchema{Name: t.Name, Title: t.Title, Tier: t.Tier,
 			Description: t.Description, InputSchema: t.InputSchema, OutputSchema: t.OutputSchema})
 	}
@@ -203,7 +205,8 @@ environment variables, the error object and the MCP tools. Name a command to get
 only that command.
 
 --format llms prints a short llms.txt index; --format llms-full prints every
-command's help as one plain-text document for language models.`,
+command's help as one plain-text document for language models; --format markdown
+prints the command reference (docs/reference.md).`,
 		Example: "  icore schema\n  icore schema run start\n  icore schema --format llms-full",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s := buildCLISchema(app, cmd.Root())
@@ -215,8 +218,11 @@ command's help as one plain-text document for language models.`,
 			case "llms-full":
 				_, err := io.WriteString(app.Stdout, renderLLMsFull(s))
 				return err
+			case "markdown":
+				_, err := io.WriteString(app.Stdout, renderReference(s))
+				return err
 			default:
-				return Usagef("--format must be json, llms or llms-full")
+				return Usagef("--format must be json, llms, llms-full or markdown")
 			}
 			if len(args) > 0 {
 				want := "icore " + strings.Join(args, " ")
@@ -230,7 +236,7 @@ command's help as one plain-text document for language models.`,
 			return app.printJSONOnly(s)
 		},
 	}
-	cmd.Flags().StringVar(&format, "format", "json", "json, llms or llms-full")
+	cmd.Flags().StringVar(&format, "format", "json", "json, llms, llms-full or markdown (the command reference)")
 	return cmd
 }
 

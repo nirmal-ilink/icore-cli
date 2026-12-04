@@ -1,4 +1,8 @@
-package cli
+// Package contract generates the JSON Schema of icore's --json output from the Go
+// types that produce it. The CLI publishes these schemas (docs/json, icore schema)
+// and the MCP server uses them as tool output schemas, so both describe exactly what
+// encoding/json writes. See docs/versioning.md for what may change.
+package contract
 
 import (
 	"encoding/json"
@@ -9,10 +13,10 @@ import (
 
 var rawMessageType = reflect.TypeOf(json.RawMessage{})
 
-// jsonSchemaFor describes the JSON encoding/json produces for v (JSON Schema 2020-12
+// Schema describes the JSON encoding/json produces for v (JSON Schema 2020-12
 // subset): pointers may be null, omitempty fields are optional, embedded structs are
 // flattened, json.RawMessage is any JSON value (data iCORE defines).
-func jsonSchemaFor(v any) map[string]any {
+func Schema(v any) map[string]any {
 	return schemaOf(reflect.TypeOf(v))
 }
 
@@ -78,6 +82,12 @@ func addFields(t reflect.Type, props map[string]any, required *[]string) {
 			name = f.Name
 		}
 		props[name] = schemaOf(f.Type)
+		// A deprecated field (versioning policy) carries `deprecated:"use <field>"`.
+		if why := f.Tag.Get("deprecated"); why != "" {
+			p := props[name].(map[string]any)
+			p["deprecated"] = true
+			p["description"] = "Deprecated: " + why
+		}
 		if !strings.Contains(opts, "omitempty") {
 			*required = append(*required, name)
 		}

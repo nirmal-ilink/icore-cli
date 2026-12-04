@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"io"
 	"os"
@@ -13,6 +14,8 @@ import (
 	"github.com/spf13/cobra"
 	"go.yaml.in/yaml/v3"
 
+	"github.com/nirmal-ilink/icore-cli/internal/agentsetup"
+	"github.com/nirmal-ilink/icore-cli/internal/contract"
 	"github.com/nirmal-ilink/icore-cli/skills"
 )
 
@@ -100,6 +103,13 @@ func TestLLMsFilesUpToDate(t *testing.T) {
 	checkGolden(t, filepath.Join("..", "..", "llms-full.txt"), []byte(renderLLMsFull(s)))
 }
 
+// TestReferenceUpToDate keeps docs/reference.md in step with the command tree.
+func TestReferenceUpToDate(t *testing.T) {
+	setupEnv(t, "https://app.invalid")
+	s := buildCLISchema(&App{}, testRoot())
+	checkGolden(t, filepath.Join("..", "..", "docs", "reference.md"), []byte(renderReference(s)))
+}
+
 func skillFrontmatter(t *testing.T) (map[string]any, string) {
 	t.Helper()
 	s := strings.ReplaceAll(string(skills.ICORE), "\r\n", "\n")
@@ -138,10 +148,10 @@ func TestSkillFollowsAgentSkillsSpec(t *testing.T) {
 	if n := strings.Count(body, "\n"); n > 500 {
 		t.Errorf("SKILL.md body is %d lines; the spec asks for under 500", n)
 	}
-	if !isOurSkill(skills.ICORE) {
+	if !agentsetup.IsOurSkill(skills.ICORE) {
 		t.Error("isOurSkill does not recognise the shipped skill")
 	}
-	if isOurSkill([]byte("---\nname: icore\n---\nsource: icore-cli\n")) {
+	if agentsetup.IsOurSkill([]byte("---\nname: icore\n---\nsource: icore-cli\n")) {
 		t.Error("isOurSkill matched a foreign file")
 	}
 }
@@ -244,5 +254,40 @@ func TestSkillInstall(t *testing.T) {
 		if code, _, _ := runWith(t, "", "skill", "install", "--target", "claude", "--force"); code == 0 {
 			t.Error("wrote through a symlink")
 		}
+	}
+}
+
+// TestDeprecationMechanisms backs docs/versioning.md: a deprecated JSON field is
+// marked in its schema, and deprecated commands and flags warn on stderr only.
+func TestDeprecationMechanisms(t *testing.T) {
+	type out struct {
+		New string `json:"new_field"`
+		Old string `json:"old_field" deprecated:"use new_field"`
+	}
+	props := contract.Schema(out{})["properties"].(map[string]any)
+	old := props["old_field"].(map[string]any)
+	if old["deprecated"] != true || old["description"] != "Deprecated: use new_field" || props["new_field"].(map[string]any)["deprecated"] != nil {
+		t.Errorf("schema: %v", props)
+	}
+
+	// Commands and flags: icore's own annotations, warned about on stderr only, so
+	// --json output stays clean.
+	var stdout, stderr bytes.Buffer
+	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr}
+	root := NewRootCmd(app)
+	ver, _, _ := root.Find([]string{"version"})
+	deprecateCommand(ver, "use icore schema")
+	deprecateFlag(root.PersistentFlags(), "quiet", "use -o json")
+	root.SetArgs([]string{"version", "--json", "--quiet"})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	var v map[string]any
+	if err := json.Unmarshal(stdout.Bytes(), &v); err != nil {
+		t.Errorf("stdout is not clean JSON: %v %q", err, stdout.String())
+	}
+	if !strings.Contains(stderr.String(), `"icore version" is deprecated and will be removed: use icore schema`) ||
+		!strings.Contains(stderr.String(), "--quiet is deprecated and will be removed: use -o json") {
+		t.Errorf("stderr %q", stderr.String())
 	}
 }

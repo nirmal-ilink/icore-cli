@@ -4,7 +4,8 @@ environment variables, the error object and the MCP tools. Name a command to get
 only that command.
 
 --format llms prints a short llms.txt index; --format llms-full prints every
-command's help as one plain-text document for language models.
+command's help as one plain-text document for language models; --format markdown
+prints the command reference (docs/reference.md).
 
 Usage:
   icore schema [command...] [flags]
@@ -15,7 +16,7 @@ Examples:
   icore schema --format llms-full
 
 Flags:
-      --format string       json, llms or llms-full (default "json")
+      --format string       json, llms, llms-full or markdown (the command reference) (default "json")
   -h, --help[=true|false]   help for schema
 
 Global Flags:

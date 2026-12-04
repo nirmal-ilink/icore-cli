@@ -14,6 +14,8 @@ import (
 	"testing"
 
 	"github.com/spf13/cobra"
+
+	"github.com/nirmal-ilink/icore-cli/internal/contract"
 )
 
 func TestEveryCommandHasAnOutputContract(t *testing.T) {
@@ -47,7 +49,7 @@ func TestJSONSchemasUpToDate(t *testing.T) {
 	sort.Strings(names)
 	index := map[string]string{}
 	for _, cmd := range names {
-		s := jsonSchemaFor(outputContract[cmd])
+		s := contract.Schema(outputContract[cmd])
 		s["$schema"] = "https://json-schema.org/draft/2020-12/schema"
 		s["title"] = cmd
 		b, _ := json.MarshalIndent(s, "", "  ")

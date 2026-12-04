@@ -133,7 +133,7 @@ The seven cancelled Smoke runs the agent noticed were started and cancelled by t
 
 - `icore mcp install claude-code` adds the server to a sandboxed Claude Code 2.1.318. Its own health check (`claude mcp get icore`) starts the server and reports **"✔ Connected"** (`TestSkillAndMCPClientSetup`).
 - The server's connection log (`--log-file`) records `claude-code 2.1.318 connected (protocol 2026-07-28; confirmation prompt: yes)`. Claude Code therefore supports the elicitation prompt that destructive tools need. On protocol 2026-07-28 those calls use the input-required round trip, which `TestMCPEveryToolLive` exercises against live iCORE: three prompts were shown and answered.
-- **Not run:** a headless Claude Code session (`claude -p ... --mcp-config`). The Claude Code login on this machine has expired ("OAuth session expired"). It can be rerun after the user signs in to `claude`.
+- **Headless Claude Code session:** `claude -p "Use only the icore MCP tools. 1) Call icore_whoami ... 2) Call icore_list_entities ..." --mcp-config <icore mcp serve, read-only> --strict-mcp-config --allowedTools mcp__icore__icore_whoami,mcp__icore__icore_list_entities`. Claude Code 2.1.337 started the server (log: `claude-code 2.1.337 connected (protocol 2026-07-28; confirmation prompt: yes)`), called both tools and answered: role `Admin`, write tools `false`, destructive tools `false`, `client_can_confirm` `true`; 18 master entities, the first three "ER Benchmark - Bank KYC 1m / 300k / 100k (mdm_eval)". `icore entity list --all --json` and `icore auth status --json` give the same 18 entities, the same first three and the same role. **PASS**.
 
 ## Install tests on clean runners
 

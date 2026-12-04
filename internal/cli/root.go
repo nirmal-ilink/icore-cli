@@ -1,5 +1,24 @@
 // Package cli is the command layer: it parses flags, calls the core library and
 // prints results. It holds no iCORE logic of its own.
+//
+// Commands, one file per group:
+//
+//	auth.go initcmd.go configcmd.go doctor.go     sign-in, setup, settings, diagnostics
+//	connector.go run.go entity.go review.go       the iCORE workflow (entity.go also has golden)
+//	insights.go                                   metrics, audit, domains
+//	mcpcmd.go mcphost.go skillcmd.go              AI agents (server in internal/mcpserver)
+//	schemacmd.go referencecmd.go topics.go        machine-readable reference, help topics
+//	version.go upgrade.go uninstall*.go           the binary itself
+//
+// Shared plumbing:
+//
+//	root.go      the command tree, global flags, Execute
+//	runtime.go   configuration, HTTP client, sign-in: App.API
+//	output.go    table / json / yaml / jsonl; color*.go
+//	kit.go       paging, prompts, id checks, spinners
+//	contract.go  the Go type each command prints with --json (pinned by docs/json)
+//	errors.go    exit codes (internal/core/errs) and error printing
+//	deprecate.go deprecation warnings (docs/versioning.md)
 package cli
 
 import (
@@ -93,6 +112,10 @@ golden records.`,
 	root.SetIn(app.Stdin)
 	root.SetOut(app.Stdout)
 	root.SetErr(app.Stderr)
+	root.PersistentPreRunE = func(cmd *cobra.Command, _ []string) error {
+		warnDeprecated(app.Stderr, cmd)
+		return nil
+	}
 	root.SetVersionTemplate("icore {{.Version}}\n")
 
 	pf := root.PersistentFlags()

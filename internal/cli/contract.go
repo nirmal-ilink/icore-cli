@@ -1,9 +1,11 @@
 package cli
 
 import (
+	"github.com/nirmal-ilink/icore-cli/internal/agentsetup"
 	"github.com/nirmal-ilink/icore-cli/internal/buildinfo"
 	"github.com/nirmal-ilink/icore-cli/internal/core/api"
 	"github.com/nirmal-ilink/icore-cli/internal/core/config"
+	"github.com/nirmal-ilink/icore-cli/internal/mcpserver"
 )
 
 // Result types for commands whose JSON is not an API resource. Every command's JSON
@@ -35,15 +37,6 @@ type auditExport struct {
 	Rows  int    `json:"rows"`
 	Bytes int    `json:"bytes"`
 }
-
-type bulkUndoResult struct {
-	RequestID string `json:"request_id"`
-	Undone    int    `json:"undone"`
-}
-
-// metricsResult maps a metric name to the rows iCORE computes for it. Row columns are
-// defined by iCORE per metric (see `icore help output`).
-type metricsResult map[string][]map[string]any
 
 // outputContract maps each command to the Go type its --json output has. A command
 // that streams JSON Lines emits one element of the list type per line.
@@ -83,15 +76,15 @@ var outputContract = map[string]any{
 	"icore pair resolve":     api.Decision{},
 	"icore pair undo":        api.Decision{},
 	"icore review stats":     api.ReviewStats{},
-	"icore review bulk":      bulkOutcome{},
-	"icore review bulk-undo": bulkUndoResult{},
-	"icore metrics":          metricsResult{},
+	"icore review bulk":      api.BulkOutcome{},
+	"icore review bulk-undo": api.BulkUndoResult{},
+	"icore metrics":          api.MetricsResult{},
 	"icore audit list":       []api.AuditEvent{},
 	"icore audit export":     auditExport{},
 	"icore domain list":      []api.Domain{},
-	"icore mcp tools":        []mcpToolInfo{},
-	"icore mcp config":       mcpClientConfig{},
-	"icore mcp install":      mcpInstallResult{},
+	"icore mcp tools":        []mcpserver.ToolInfo{},
+	"icore mcp config":       agentsetup.ClientConfig{},
+	"icore mcp install":      agentsetup.InstallResult{},
 	"icore skill install":    skillInstallResult{},
 	"icore skill show":       skillShowResult{},
 	"icore schema":           cliSchema{},

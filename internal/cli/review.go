@@ -385,13 +385,6 @@ func mapRows(m map[string]int64) [][]string {
 	return rows
 }
 
-type bulkOutcome struct {
-	DryRun   bool             `json:"dry_run"`
-	Decision string           `json:"decision"`
-	Preview  *api.BulkPreview `json:"preview"`
-	Result   *api.BulkResult  `json:"result,omitempty"`
-}
-
 func newReviewBulkCmd(app *App) *cobra.Command {
 	var f api.PairFilter
 	var decision, notes string
@@ -445,7 +438,7 @@ Requires the Admin or Steward role.`,
 		if err != nil {
 			return err
 		}
-		out := bulkOutcome{DryRun: dryRun, Decision: decision, Preview: p}
+		out := api.BulkOutcome{DryRun: dryRun, Decision: decision, Preview: p}
 		if dryRun || p.Matched == 0 {
 			return app.print(out, func(w io.Writer) {
 				fmt.Fprintf(w, "%d pair(s) match (%d already decided). Nothing was written.\n", p.Matched, p.AlreadyDecided)
@@ -455,7 +448,7 @@ Requires the Admin or Steward role.`,
 			return Usagef("%d pairs match; a bulk decision is limited to %d. Narrow the filters", p.Matched, p.MaxItems)
 		}
 		if !app.machine() {
-			fmt.Fprintf(app.Stderr, "Scope: %s\n", describeFilter(f))
+			fmt.Fprintf(app.Stderr, "Scope: %s\n", f.Describe())
 			if p.AlreadyDecided > 0 {
 				fmt.Fprintf(app.Stderr, "%d of them already have a decision, which this replaces (use --status pending to leave them alone).\n", p.AlreadyDecided)
 			}
@@ -473,27 +466,10 @@ Requires the Admin or Steward role.`,
 		}); err != nil {
 			return err
 		}
-		app.hint("Undo with: icore review bulk-undo %s %s", res.RequestID, scopeFlags(f))
+		app.hint("Undo with: icore review bulk-undo %s %s", res.RequestID, f.ScopeFlags())
 		return nil
 	}
 	return cmd
-}
-
-func scopeFlags(f api.PairFilter) string {
-	var parts []string
-	if f.RunID != "" {
-		parts = append(parts, "--run "+f.RunID)
-	}
-	if f.EntityID != "" {
-		parts = append(parts, "--entity "+f.EntityID)
-	}
-	if f.ConnectorID != "" {
-		parts = append(parts, "--connector "+f.ConnectorID)
-	}
-	if len(f.QueueItemIDs) > 0 {
-		parts = append(parts, "--queue-items "+strings.Join(f.QueueItemIDs, ","))
-	}
-	return strings.Join(parts, " ")
 }
 
 func newReviewBulkUndoCmd(app *App) *cobra.Command {
@@ -534,38 +510,9 @@ Requires the Admin or Steward role.`,
 		if err != nil {
 			return err
 		}
-		return app.print(bulkUndoResult{RequestID: args[0], Undone: n}, func(w io.Writer) {
+		return app.print(api.BulkUndoResult{RequestID: args[0], Undone: n}, func(w io.Writer) {
 			fmt.Fprintf(w, "Undid %d decision(s) from bulk request %s\n", n, args[0])
 		})
 	}
 	return cmd
-}
-
-// describeFilter summarises a pair filter for the bulk confirmation.
-func describeFilter(f api.PairFilter) string {
-	var parts []string
-	add := func(k, v string) {
-		if v != "" {
-			parts = append(parts, k+"="+oneLine(v))
-		}
-	}
-	add("run", f.RunID)
-	add("entity", f.EntityID)
-	add("connector", f.ConnectorID)
-	add("category", f.Category)
-	add("status", f.ReviewStatus)
-	add("search", f.Search)
-	add("origin", f.Origin)
-	add("domain", f.Domain)
-	add("sample", f.Sample)
-	if f.ConfidenceMin != nil {
-		add("min-confidence", fmt.Sprint(*f.ConfidenceMin))
-	}
-	if f.ConfidenceMax != nil {
-		add("max-confidence", fmt.Sprint(*f.ConfidenceMax))
-	}
-	if len(f.QueueItemIDs) > 0 {
-		add("queue-items", fmt.Sprintf("%d ids", len(f.QueueItemIDs)))
-	}
-	return strings.Join(parts, " ")
 }
