@@ -5,6 +5,16 @@ While the major version is 0, minor releases may change commands and JSON fields
 
 ## Unreleased
 
+## v0.6.1
+
+A welcome screen, and an installer fix.
+
+### Added
+- `icore` on its own in a terminal shows a welcome screen: the iCORE mark and wordmark in pixel art, the profile and sign-in state, where to start, and a tip. It reads only local state, so it is instant and works offline. In a script, a pipe or with `--json`, bare `icore` still prints the help. It falls back to text on narrow terminals and when colour is off, and uses 256 colours where truecolor is not available.
+
+### Fixed
+- `install.ps1` under Windows PowerShell 5.1 stopped with "cosign.exe : Verified OK" as an error when `cosign` (or a signed-in `gh`) was installed, and installed nothing: 5.1 turns a program's stderr into error records. Native calls now run with their output discarded and only the exit code checked. The install tests now cover 5.1 with cosign and with `gh`.
+
 ## v0.6.0
 
 Proof: a generated verification report, and fixes found by the new tests.
@@ -13,7 +23,6 @@ Proof: a generated verification report, and fixes found by the new tests.
 - `review stats --json`: category and decision keys are snake_case, as the flags take them (`noMatch` is now `no_match`).
 
 ### Fixed
-- `install.ps1` under Windows PowerShell 5.1 stopped with "cosign.exe : Verified OK" as an error when `cosign` (or a signed-in `gh`) was installed, and installed nothing: 5.1 turns a program's stderr into error records. Native calls now run with their output discarded and only the exit code checked. The install tests now cover 5.1 with cosign and with `gh`.
 - `auth login --with-token` refused nothing: it now refuses input that is not an OAuth access token (a JWT), checks the token with iCORE when an app URL is set, and keeps the previous sign-in if iCORE refuses the new one.
 - `icore upgrade --version` for a release that does not exist exits 4 (not found) instead of 1.
 

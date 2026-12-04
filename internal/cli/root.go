@@ -101,13 +101,25 @@ func NewRootCmd(app *App) *cobra.Command {
 
 It talks to your iCORE deployment's API with your own identity, so it can do what
 your iCORE role allows: connect sources, run pipelines, review matches and read
-golden records.`,
+golden records.
+
+Run icore on its own in a terminal for a welcome screen: your profile, sign-in
+state and where to start.`,
 		Example: `  icore version
   icore upgrade
   icore version --json`,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Version:       buildinfo.Version,
+	}
+	// Bare icore: the welcome screen on a terminal, the help everywhere else (scripts,
+	// pipes and --json see exactly what they saw before).
+	root.RunE = func(cmd *cobra.Command, _ []string) error {
+		if isTerminal(app.Stdout) && !app.machine() {
+			app.showWelcome(app.Stdout)
+			return nil
+		}
+		return cmd.Help()
 	}
 	root.SetIn(app.Stdin)
 	root.SetOut(app.Stdout)

@@ -16,6 +16,7 @@ curl -fsSL https://github.com/nirmal-ilink/icore-cli/releases/latest/download/in
 icore init
 
 # 3. Check everything is reachable, then look around
+icore           # where you are and where to start
 icore doctor
 icore run list --limit 5
 icore review stats

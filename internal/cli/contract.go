@@ -95,4 +95,5 @@ var outputContract = map[string]any{
 // noJSONOutput lists the commands that have no --json result, and why.
 var noJSONOutput = map[string]string{
 	"icore mcp serve": "stdout carries the MCP protocol (JSON-RPC), not a result",
+	"icore":           "bare icore shows the welcome screen on a terminal and the help elsewhere; icore schema describes everything as JSON",
 }

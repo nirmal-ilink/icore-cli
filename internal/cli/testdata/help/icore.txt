@@ -4,7 +4,11 @@ It talks to your iCORE deployment's API with your own identity, so it can do wha
 your iCORE role allows: connect sources, run pipelines, review matches and read
 golden records.
 
+Run icore on its own in a terminal for a welcome screen: your profile, sign-in
+state and where to start.
+
 Usage:
+  icore [flags]
   icore [command]
 
 Examples:
