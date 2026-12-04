@@ -1,0 +1,104 @@
+package cli
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+)
+
+// Exit codes. Documented in README "Exit codes"; changing one is a breaking change.
+const (
+	ExitOK        = 0
+	ExitError     = 1 // general failure
+	ExitUsage     = 2 // bad flags, arguments or input
+	ExitAuth      = 3 // not signed in, expired, or forbidden
+	ExitNotFound  = 4
+	ExitConflict  = 5
+	ExitRetryable = 6 // rate limited or temporarily unavailable
+	ExitNetwork   = 7 // could not reach the server, TLS failure
+)
+
+// codeNames are the stable machine-readable names used in JSON errors.
+var codeNames = map[int]string{
+	ExitError:     "error",
+	ExitUsage:     "usage",
+	ExitAuth:      "auth",
+	ExitNotFound:  "not_found",
+	ExitConflict:  "conflict",
+	ExitRetryable: "retryable",
+	ExitNetwork:   "network",
+}
+
+// Error is an error with an exit code and an optional hint for the user.
+type Error struct {
+	Code      int
+	Message   string
+	Hint      string
+	Retryable bool
+	RequestID string
+	Err       error
+}
+
+func (e *Error) Error() string {
+	if e.Message != "" {
+		return e.Message
+	}
+	if e.Err != nil {
+		return e.Err.Error()
+	}
+	return codeNames[e.Code]
+}
+
+func (e *Error) Unwrap() error { return e.Err }
+
+// Usagef returns a usage error (exit 2).
+func Usagef(format string, a ...any) *Error {
+	return &Error{Code: ExitUsage, Message: fmt.Sprintf(format, a...)}
+}
+
+// asError converts any error into *Error, defaulting to a general failure.
+func asError(err error) *Error {
+	var e *Error
+	if errors.As(err, &e) {
+		return e
+	}
+	return &Error{Code: ExitError, Message: err.Error(), Err: err}
+}
+
+type jsonError struct {
+	Error struct {
+		Code      string `json:"code"`
+		ExitCode  int    `json:"exit_code"`
+		Message   string `json:"message"`
+		Hint      string `json:"hint,omitempty"`
+		Retryable bool   `json:"retryable"`
+		RequestID string `json:"request_id,omitempty"`
+	} `json:"error"`
+}
+
+// writeError prints err to w, as JSON when asJSON is set, and returns its exit code.
+func writeError(w io.Writer, err error, asJSON bool) int {
+	e := asError(err)
+	if asJSON {
+		var je jsonError
+		je.Error.Code = codeNames[e.Code]
+		je.Error.ExitCode = e.Code
+		je.Error.Message = e.Error()
+		je.Error.Hint = e.Hint
+		je.Error.Retryable = e.Retryable
+		je.Error.RequestID = e.RequestID
+		enc := json.NewEncoder(w)
+		enc.SetIndent("", "  ")
+		_ = enc.Encode(je)
+		return e.Code
+	}
+	fmt.Fprintf(w, "error: %s\n", e.Error())
+	if e.Hint != "" {
+		fmt.Fprintf(w, "hint: %s\n", e.Hint)
+	}
+	if e.RequestID != "" {
+		fmt.Fprintf(w, "request id: %s\n", e.RequestID)
+	}
+	return e.Code
+}

@@ -1,0 +1,96 @@
+# GoReleaser config: builds, archives, checksums, signatures, SBOMs and the Homebrew cask.
+# Run by .github/workflows/release.yml when a v* tag is pushed.
+# Local dry run: goreleaser release --snapshot --clean --skip=sign,sbom
+version: 2
+project_name: icore
+
+builds:
+  - id: icore
+    main: ./cmd/icore
+    binary: icore
+    env:
+      - CGO_ENABLED=0
+    goos: [darwin, linux, windows]
+    goarch: [amd64, arm64]
+    ignore:
+      - goos: windows
+        goarch: arm64
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X github.com/nirmal-ilink/icore-cli/internal/buildinfo.Version={{ .Version }}
+      - -X github.com/nirmal-ilink/icore-cli/internal/buildinfo.Commit={{ .FullCommit }}
+      - -X github.com/nirmal-ilink/icore-cli/internal/buildinfo.Date={{ .CommitDate }}
+    # Reproducible: file times come from the commit, not the build machine.
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: icore
+    ids: [icore]
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: "icore_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - README.md
+      - CHANGELOG.md
+      - LICENSE
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+# Keyless signing with Sigstore: the signature binds checksums.txt to this repo's
+# release workflow, so it covers every archive listed in it.
+signs:
+  - id: checksums
+    cmd: cosign
+    artifacts: checksum
+    signature: "${artifact}.sigstore.json"
+    args:
+      - sign-blob
+      - --bundle=${signature}
+      - ${artifact}
+      - --yes
+
+sboms:
+  - id: archives
+    artifacts: archive
+
+release:
+  github:
+    owner: nirmal-ilink
+    name: icore-cli
+  prerelease: auto
+  extra_files:
+    - glob: ./scripts/install.sh
+    - glob: ./scripts/install.ps1
+
+homebrew_casks:
+  - name: icore
+    ids: [icore]
+    repository:
+      owner: nirmal-ilink
+      name: icore-cli
+      branch: main
+      token: "{{ .Env.GITHUB_TOKEN }}"
+    directory: Casks
+    homepage: https://github.com/nirmal-ilink/icore-cli
+    description: Command-line tool for iCORE entity resolution
+    commit_author:
+      name: icore-release-bot
+      email: icore-release-bot@users.noreply.github.com
+    commit_msg_template: "brew: icore {{ .Tag }} [skip ci]"
+    skip_upload: auto
+    hooks:
+      post:
+        # The binaries are not Apple-notarized; Homebrew would otherwise quarantine them.
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/icore"]
+          end
+
+changelog:
+  disable: true

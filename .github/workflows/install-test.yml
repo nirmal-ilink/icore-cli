@@ -1,0 +1,157 @@
+# Installs a published release on clean runners through every install route,
+# then runs it. Triggered after each release, or by hand for any version.
+name: install-test
+
+on:
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release tag to test (e.g. v0.0.1); empty = latest"
+        required: false
+      script_base:
+        description: "Where install.sh / install.ps1 are served from; empty = the release's own assets"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      script_base: ${{ steps.v.outputs.script_base }}
+    steps:
+      - id: v
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_BASE: ${{ inputs.script_base }}
+          RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          v="${INPUT_VERSION:-$RUN_BRANCH}"
+          if [ -z "$v" ]; then
+            v="$(curl -fsSIL -o /dev/null -w '%{url_effective}' https://github.com/${{ github.repository }}/releases/latest)"
+            v="${v##*/}"
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "script_base=${INPUT_BASE:-https://github.com/${{ github.repository }}/releases/download/$v}" >> "$GITHUB_OUTPUT"
+          echo "Testing $v"
+
+  script-unix:
+    needs: resolve
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    env:
+      V: ${{ needs.resolve.outputs.version }}
+      BASE: ${{ needs.resolve.outputs.script_base }}
+    steps:
+      - name: Install with install.sh (pinned)
+        run: curl -fsSL "$BASE/install.sh" | sh -s -- --version "$V"
+      - name: Run it
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          icore version
+          got="$(icore version --json | python3 -c 'import sys,json;print(json.load(sys.stdin)["version"])')"
+          [ "v$got" = "$V" ] || { echo "installed $got, expected $V"; exit 1; }
+          icore upgrade --dry-run --json
+      - name: Install latest (unpinned) over it
+        run: curl -fsSL "$BASE/install.sh" | sh
+      - name: Tampered download is refused
+        run: |
+          mkdir -p mirror/download/"$V"
+          cd mirror/download/"$V"
+          curl -fsSLO "https://github.com/${{ github.repository }}/releases/download/$V/checksums.txt"
+          os=$(uname -s | tr A-Z a-z); arch=$(uname -m); case $arch in x86_64) arch=amd64;; aarch64) arch=arm64;; esac
+          printf 'not a real archive' > "icore_${V#v}_${os}_${arch}.tar.gz"
+          cd ../../..
+          (cd mirror && python3 -m http.server 8765 >/dev/null 2>&1 &)
+          sleep 1
+          if ICORE_RELEASES_URL=http://127.0.0.1:8765 ICORE_INSTALL_DIR="$RUNNER_TEMP/tampered" sh -c "curl -fsSL '$BASE/install.sh' | sh -s -- --version $V"; then
+            echo "tampered archive was installed"; exit 1
+          fi
+          [ ! -e "$RUNNER_TEMP/tampered/icore" ] || { echo "binary left behind"; exit 1; }
+      - name: Uninstall
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          icore uninstall --yes --json
+          [ ! -e "$HOME/.local/bin/icore" ] || { echo "binary still present"; exit 1; }
+
+  script-windows:
+    needs: resolve
+    runs-on: windows-latest
+    env:
+      V: ${{ needs.resolve.outputs.version }}
+      BASE: ${{ needs.resolve.outputs.script_base }}
+    steps:
+      - name: Install with install.ps1 (irm | iex, pinned)
+        shell: pwsh
+        run: |
+          $env:ICORE_VERSION = $env:V
+          irm "$env:BASE/install.ps1" | iex
+      - name: Install with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $env:ICORE_VERSION = $env:V
+          irm "$env:BASE/install.ps1" | iex
+      - name: Run it from a new shell (PATH persisted)
+        shell: pwsh
+        run: |
+          $env:Path = [Environment]::GetEnvironmentVariable('Path','User') + ';' + $env:Path
+          icore version
+          $got = (icore version --json | ConvertFrom-Json).version
+          if ("v$got" -ne $env:V) { throw "installed $got, expected $env:V" }
+          icore upgrade --dry-run --json
+      - name: Uninstall
+        shell: pwsh
+        run: |
+          $env:Path = [Environment]::GetEnvironmentVariable('Path','User') + ';' + $env:Path
+          icore uninstall --yes --json
+          Start-Sleep -Seconds 5
+          if (Test-Path "$env:LOCALAPPDATA\Programs\icore\icore.exe") { throw "binary still present" }
+          if (([Environment]::GetEnvironmentVariable('Path','User') -split ';') -contains "$env:LOCALAPPDATA\Programs\icore") { throw "PATH entry still present" }
+
+  homebrew:
+    needs: resolve
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Set up Homebrew (Linux)
+        if: runner.os == 'Linux'
+        run: echo "/home/linuxbrew/.linuxbrew/bin" >> "$GITHUB_PATH"
+      - name: Install with brew
+        run: |
+          brew tap nirmal-ilink/icore-cli https://github.com/${{ github.repository }}
+          brew install --cask nirmal-ilink/icore-cli/icore
+      - name: Run it
+        run: |
+          icore version
+          icore upgrade 2>&1 | grep -q "brew" || { echo "upgrade should defer to brew"; exit 1; }
+
+  direct-download:
+    needs: resolve
+    runs-on: ubuntu-latest
+    env:
+      V: ${{ needs.resolve.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: sigstore/cosign-installer@v3
+      - name: Download, verify signature, checksum and provenance
+        run: |
+          gh release download "$V" -R ${{ github.repository }} -p 'checksums.txt*' -p "icore_${V#v}_linux_amd64.tar.gz"
+          cosign verify-blob checksums.txt --bundle checksums.txt.sigstore.json \
+            --certificate-identity-regexp '^https://github.com/${{ github.repository }}/\.github/workflows/release\.yml@refs/tags/v' \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
+          sha256sum -c checksums.txt --ignore-missing
+          gh attestation verify "icore_${V#v}_linux_amd64.tar.gz" -R ${{ github.repository }}
+          tar -xzf "icore_${V#v}_linux_amd64.tar.gz" icore
+          ./icore version
