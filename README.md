@@ -18,7 +18,7 @@ curl -fsSL https://icore.ilink-digital.com/install.sh | sh
 irm https://icore.ilink-digital.com/install.ps1 | iex
 ```
 
-**Homebrew (macOS)**
+**Homebrew (macOS and Linux)**
 
 ```sh
 brew tap nirmal-ilink/icore-cli https://github.com/nirmal-ilink/icore-cli
