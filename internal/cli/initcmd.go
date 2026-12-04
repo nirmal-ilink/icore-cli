@@ -271,6 +271,9 @@ func readLine(r io.Reader) (string, error) {
 	for {
 		n, err := r.Read(buf)
 		if n == 1 {
+			if sb.Len() >= 4096 {
+				return "", errors.New("input line longer than 4096 characters")
+			}
 			if buf[0] == '\n' {
 				return strings.TrimRight(sb.String(), "\r"), nil
 			}

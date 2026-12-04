@@ -72,11 +72,18 @@ func (app *App) runDoctor(ctx context.Context) doctorReport {
 		rep.Checks = append(rep.Checks, c)
 	}
 
-	// 1. icore version.
-	vctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	latest, verr := release.NewClient(stateDirOrEmpty()).Latest(vctx)
-	cancel()
+	// 1. icore version (no release check when the user turned outside calls off).
+	var latest string
+	var verr error
+	offline := release.TelemetryOff() || !updateCheckEnabled()
+	if !offline {
+		vctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		latest, verr = release.NewClient(stateDirOrEmpty(), app.releaseHTTP()).Latest(vctx)
+		cancel()
+	}
 	switch {
+	case offline:
+		add(check{"icore version", "ok", buildinfo.Version + " (release check off)", ""})
 	case verr != nil:
 		add(check{"icore version", "warn", fmt.Sprintf("%s; could not check for updates: %v", buildinfo.Version, verr), ""})
 	case release.Newer(latest, buildinfo.Version):

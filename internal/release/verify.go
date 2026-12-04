@@ -3,12 +3,14 @@ package release
 import (
 	"bytes"
 	"fmt"
+	"net/http"
 	"path/filepath"
 
 	"github.com/sigstore/sigstore-go/pkg/bundle"
 	"github.com/sigstore/sigstore-go/pkg/root"
 	"github.com/sigstore/sigstore-go/pkg/tuf"
 	"github.com/sigstore/sigstore-go/pkg/verify"
+	"github.com/theupdateframework/go-tuf/v2/metadata/fetcher"
 
 	"github.com/nirmal-ilink/icore-cli/internal/buildinfo"
 )
@@ -27,13 +29,22 @@ type SignatureVerifier func(checksums, bundleJSON []byte) error
 // cached through TUF (the root of trust is embedded in sigstore-go). It requires a
 // Fulcio certificate for the release workflow identity, an entry in the Rekor
 // transparency log, and a signed certificate timestamp.
-func SigstoreVerifier(cacheDir string) SignatureVerifier {
+//
+// hc (nil = a default client) fetches the trust root, so a corporate proxy and extra
+// CA certificates apply to it as to every other request.
+func SigstoreVerifier(cacheDir string, hc *http.Client) SignatureVerifier {
 	return func(checksums, bundleJSON []byte) error {
 		var b bundle.Bundle
 		if err := b.UnmarshalJSON(bundleJSON); err != nil {
 			return fmt.Errorf("reading the signature bundle: %w", err)
 		}
 		opts := tuf.DefaultOptions()
+		if hc != nil {
+			f := fetcher.NewDefaultFetcher()
+			f.SetHTTPClient(hc)
+			f.SetHTTPUserAgent("icore-cli/" + buildinfo.Version)
+			opts.WithFetcher(f)
+		}
 		if cacheDir != "" {
 			opts.CachePath = filepath.Join(cacheDir, "sigstore-tuf")
 		}

@@ -101,16 +101,54 @@ var confirmKey = func() []byte {
 	return k
 }()
 
-// callState binds a confirmation to the tool name and its exact (canonical) arguments.
-func callState(req *mcp.CallToolRequest) string {
+// confirmTTL is how long the user's answer to a confirmation prompt stays usable.
+const confirmTTL = 5 * time.Minute
+
+// usedStates holds request states already spent: an answer counts once.
+var usedStates sync.Map
+
+// callDigest binds a confirmation to the tool name and its exact (canonical) arguments.
+func callDigest(req *mcp.CallToolRequest, nonce string, expiry int64) string {
 	var args any
 	_ = json.Unmarshal(req.Params.Arguments, &args)
 	canon, _ := json.Marshal(args)
 	m := hmac.New(sha256.New, confirmKey)
-	m.Write([]byte(req.Params.Name))
-	m.Write([]byte{0})
+	fmt.Fprintf(m, "%s|%s|%d|", req.Params.Name, nonce, expiry)
 	m.Write(canon)
 	return hex.EncodeToString(m.Sum(nil))
+}
+
+// newCallState is "<nonce>.<expiry unix>.<hmac>": unique per prompt, short-lived and
+// tied to the call.
+func newCallState(req *mcp.CallToolRequest, now time.Time) string {
+	n := make([]byte, 16)
+	_, _ = rand.Read(n)
+	nonce := hex.EncodeToString(n)
+	exp := now.Add(confirmTTL).Unix()
+	return fmt.Sprintf("%s.%d.%s", nonce, exp, callDigest(req, nonce, exp))
+}
+
+// spendCallState accepts a state once, for the same call, before it expires.
+func spendCallState(req *mcp.CallToolRequest, state string, now time.Time) error {
+	parts := strings.Split(state, ".")
+	bad := &Error{Code: ExitUsage, Message: "the confirmation does not belong to this call; nothing was changed"}
+	if len(parts) != 3 {
+		return bad
+	}
+	var exp int64
+	if _, err := fmt.Sscan(parts[1], &exp); err != nil {
+		return bad
+	}
+	if !hmac.Equal([]byte(parts[2]), []byte(callDigest(req, parts[0], exp))) {
+		return bad
+	}
+	if now.Unix() > exp {
+		return &Error{Code: ExitUsage, Message: "the confirmation expired; nothing was changed", Hint: "call the tool again to ask the user again"}
+	}
+	if _, used := usedStates.LoadOrStore(parts[0], exp); used {
+		return &Error{Code: ExitUsage, Message: "this confirmation was already used; nothing was changed", Hint: "call the tool again to ask the user again"}
+	}
+	return nil
 }
 
 // confirmWithHuman asks the person at the MCP client (elicitation) and proceeds only
@@ -135,8 +173,8 @@ func confirmWithHuman(ctx context.Context, question, cliEquivalent string) error
 
 	// The retry of an input-required round trip carries the answer.
 	if resp, ok := req.Params.InputResponses["confirm"]; ok {
-		if !hmac.Equal([]byte(req.Params.RequestState), []byte(callState(req))) {
-			return &Error{Code: ExitUsage, Message: "the confirmation does not belong to this call; nothing was changed"}
+		if err := spendCallState(req, req.Params.RequestState, time.Now()); err != nil {
+			return err
 		}
 		r, _ := resp.(*mcp.ElicitResult)
 		return answered(r)
@@ -147,7 +185,7 @@ func confirmWithHuman(ctx context.Context, question, cliEquivalent string) error
 	case err == nil:
 		return answered(r)
 	case strings.Contains(err.Error(), "multi round-trip") || strings.Contains(err.Error(), "cannot be sent while serving a request"):
-		return needInput{&mcp.CallToolResult{InputRequests: mcp.InputRequestMap{"confirm": params}, RequestState: callState(req)}}
+		return needInput{&mcp.CallToolResult{InputRequests: mcp.InputRequestMap{"confirm": params}, RequestState: newCallState(req, time.Now())}}
 	case strings.Contains(err.Error(), "does not support elicitation") || strings.Contains(err.Error(), `does not support "form"`):
 		return refuse
 	}

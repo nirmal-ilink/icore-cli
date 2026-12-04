@@ -71,15 +71,20 @@ type Client struct {
 	err error
 }
 
-// NewClient returns a client for Base() with sensible timeouts and Sigstore
-// verification. cacheDir holds the Sigstore trust-root cache ("" = sigstore default).
-func NewClient(cacheDir string) *Client {
+// NewClient returns a client for Base() with Sigstore verification. cacheDir holds
+// the Sigstore trust-root cache ("" = sigstore default). hc should be the CLI's HTTP
+// client (TLS verification, extra CA certificates, HTTPS_PROXY); nil uses a default
+// one with a 5-minute timeout.
+func NewClient(cacheDir string, hc *http.Client) *Client {
 	base, err := Base()
+	if hc == nil {
+		hc = &http.Client{Timeout: 5 * time.Minute}
+	}
 	return &Client{
 		Base:      base,
-		HTTP:      &http.Client{Timeout: 5 * time.Minute},
+		HTTP:      hc,
 		UserAgent: "icore-cli/" + buildinfo.Version,
-		Verify:    SigstoreVerifier(cacheDir),
+		Verify:    SigstoreVerifier(cacheDir, hc),
 		err:       err,
 	}
 }
@@ -159,7 +164,9 @@ func (c *Client) get(ctx context.Context, url string, limit int64) ([]byte, erro
 		return nil, err
 	}
 	req.Header.Set("User-Agent", c.UserAgent)
-	res, err := c.HTTP.Do(req)
+	hc := *c.HTTP
+	hc.CheckRedirect = httpsRedirectsOnly
+	res, err := hc.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -250,7 +257,7 @@ func ExtractBinary(archive []byte, asset string) ([]byte, error) {
 					return nil, err
 				}
 				defer rc.Close()
-				return io.ReadAll(io.LimitReader(rc, MaxArchiveBytes))
+				return readAllMax(rc, MaxArchiveBytes)
 			}
 		}
 		return nil, fmt.Errorf("%s does not contain %s", asset, name)
@@ -270,7 +277,32 @@ func ExtractBinary(archive []byte, asset string) ([]byte, error) {
 			return nil, fmt.Errorf("reading %s: %w", asset, err)
 		}
 		if h.Typeflag == tar.TypeReg && path.Base(h.Name) == name {
-			return io.ReadAll(io.LimitReader(tr, MaxArchiveBytes))
+			return readAllMax(tr, MaxArchiveBytes)
 		}
 	}
+}
+
+// httpsRedirectsOnly follows at most 10 redirects, and only to https (or to a loopback
+// http mirror used in tests).
+func httpsRedirectsOnly(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return errors.New("too many redirects")
+	}
+	h := req.URL.Hostname()
+	if req.URL.Scheme != "https" && !(req.URL.Scheme == "http" && (h == "127.0.0.1" || h == "localhost" || h == "::1")) {
+		return fmt.Errorf("refusing a redirect to %s://%s", req.URL.Scheme, req.URL.Host)
+	}
+	return nil
+}
+
+// readAllMax reads r, failing (not truncating) when it holds more than max bytes.
+func readAllMax(r io.Reader, max int64) ([]byte, error) {
+	b, err := io.ReadAll(io.LimitReader(r, max+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(b)) > max {
+		return nil, fmt.Errorf("archive entry larger than %d bytes", max)
+	}
+	return b, nil
 }

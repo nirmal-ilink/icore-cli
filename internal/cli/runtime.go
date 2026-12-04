@@ -122,7 +122,17 @@ func (a *App) API(ctx context.Context) (*api.API, *auth.Source, error) {
 	if err != nil {
 		return nil, nil, &Error{Code: ExitAuth, Message: err.Error()}
 	}
-	if err := auth.CheckDestination(r.Profile.AppURL, src.Host); err != nil {
+	host := src.Host
+	if host == "" {
+		// An environment token with no ICORE_HOST: an Azure app URL names its workspace,
+		// so the same-workspace check still applies.
+		host = auth.DeriveHost(r.Profile.AppURL)
+	}
+	if r.Sources["profile"] == config.SourceProject && !a.noProjectConfig && !a.projectNoted {
+		a.projectNoted = true
+		fmt.Fprintf(a.Stderr, "Using profile %q from %s\n", r.ProfileName, r.ProjectFile)
+	}
+	if err := auth.CheckDestination(r.Profile.AppURL, host); err != nil {
 		return nil, nil, &Error{Code: ExitUsage, Message: err.Error(), Hint: "check the app URL: icore config get app_url"}
 	}
 	if bound := src.BoundApp(); bound != "" && !strings.EqualFold(bound, r.Profile.AppURL) {
@@ -137,6 +147,10 @@ func (a *App) API(ctx context.Context) (*api.API, *auth.Source, error) {
 	if a.G.Debug || a.Verbose {
 		c.Debug = a.Stderr
 		c.DebugBodies = a.G.Debug
+		c.DebugFullBodies = a.G.Debug && strings.EqualFold(os.Getenv("ICORE_DEBUG_BODIES"), "full")
+		if c.DebugFullBodies {
+			fmt.Fprintln(a.Stderr, "Note: ICORE_DEBUG_BODIES=full logs whole bodies, including record data; secrets and email addresses are still removed.")
+		}
 	}
 	return &api.API{C: c}, src, nil
 }
@@ -177,4 +191,37 @@ func stateDirOrEmpty() string {
 		return ""
 	}
 	return d
+}
+
+// releaseHTTP is the client for GitHub Releases and the Sigstore trust root: the
+// same TLS, CA and proxy settings as API calls, with a longer timeout for downloads.
+// nil (a default client) if the configuration cannot be read.
+func (a *App) releaseHTTP() *http.Client {
+	r, _, _, err := a.Config()
+	if err != nil {
+		return nil
+	}
+	hc, err := client.NewHTTP(r.Profile.CACert, 10*time.Minute)
+	if err != nil {
+		return nil
+	}
+	return hc
+}
+
+// notifierHTTP serves the background release check, which starts before flags are
+// parsed: it uses ICORE_CA_CERT or the default profile's ca_cert.
+func notifierHTTP() *http.Client {
+	ca := os.Getenv("ICORE_CA_CERT")
+	if ca == "" {
+		if f, _, err := config.Load(); err == nil {
+			if r, err := config.Resolve(config.Inputs{User: f}); err == nil {
+				ca = r.Profile.CACert
+			}
+		}
+	}
+	hc, err := client.NewHTTP(ca, 10*time.Second)
+	if err != nil {
+		return nil
+	}
+	return hc
 }

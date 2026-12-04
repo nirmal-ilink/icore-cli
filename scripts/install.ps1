@@ -21,6 +21,12 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
+function Test-GhSignedIn {
+    if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { return $false }
+    & gh auth status *> $null
+    return ($LASTEXITCODE -eq 0)
+}
+
 function Fail([string]$msg) { Write-Host "icore install: $msg" -ForegroundColor Red; throw "icore install failed: $msg" }
 
 $repo = 'nirmal-ilink/icore-cli'
@@ -81,8 +87,13 @@ try {
             --certificate-oidc-issuer https://token.actions.githubusercontent.com *> $null
         if ($LASTEXITCODE -ne 0) { Fail 'signature verification of checksums.txt failed; nothing was installed' }
         Write-Host 'Signature verified (cosign, Sigstore).'
+    } elseif ($env:ICORE_SKIP_SIGNATURE -ne '1' -and (Test-GhSignedIn)) {
+        & gh attestation verify (Join-Path $tmp $asset) --repo $repo *> $null
+        if ($LASTEXITCODE -ne 0) { Fail "build provenance verification of $asset failed; nothing was installed" }
+        Write-Host 'Provenance verified (gh attestation, Sigstore).'
     } else {
-        Write-Host 'Note: cosign not found, so only the checksum was checked. icore upgrade always verifies signatures.'
+        Write-Host 'Note: neither cosign nor a signed-in gh was found, so only the checksum was checked:'
+        Write-Host "this trusts GitHub's TLS. icore upgrade always verifies signatures."
     }
 
     $unpacked = Join-Path $tmp 'unpacked'

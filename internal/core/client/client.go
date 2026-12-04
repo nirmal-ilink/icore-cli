@@ -96,8 +96,11 @@ type Client struct {
 	UserAgent string
 	// Debug, when set, receives one line per request and response (--verbose).
 	Debug io.Writer
-	// DebugBodies adds redacted headers and truncated, redacted bodies (--debug).
+	// DebugBodies adds redacted headers and truncated bodies (--debug): their shape
+	// only, without personal data, unless DebugFullBodies is set.
 	DebugBodies bool
+	// DebugFullBodies logs whole bodies (secrets and emails still removed).
+	DebugFullBodies bool
 	// MaxAttempts bounds retries of safe requests (GET); default 3.
 	MaxAttempts int
 	// sleep is replaced in tests.
@@ -240,7 +243,7 @@ func (c *Client) once(ctx context.Context, method, u string, payload []byte, req
 		case payload != nil && sensitive:
 			c.debugf(">   body: [omitted: this request carries a secret]")
 		case payload != nil:
-			c.debugf(">   body: %s", truncate(redact.JSON(payload), 4096))
+			c.debugf(">   body: %s", truncate(c.debugBody(payload), 4096))
 		}
 	}
 	res, err := hc.Do(req)
@@ -264,7 +267,7 @@ func (c *Client) once(ctx context.Context, method, u string, payload []byte, req
 	c.debugf("< %d %s in %s (request id %s, %d bytes)", res.StatusCode, http.StatusText(res.StatusCode), time.Since(start).Round(time.Millisecond), rid, len(data))
 	if c.DebugBodies {
 		c.debugHeaders("<", res.Header)
-		c.debugf("<   body: %s", truncate(redact.JSON(data), 2048))
+		c.debugf("<   body: %s", truncate(c.debugBody(data), 2048))
 	}
 	if res.StatusCode >= 200 && res.StatusCode < 300 {
 		return &Response{Status: res.StatusCode, Header: res.Header, Body: data, RequestID: rid}, nil
@@ -284,8 +287,18 @@ func (c *Client) debugHeaders(dir string, h http.Header) {
 		if redact.IsSecretKey(k) || strings.EqualFold(k, "Set-Cookie") {
 			v = "[REDACTED]"
 		}
-		c.debugf("%s   %s: %s", dir, k, redact.Text(redactURL(v)))
+		c.debugf("%s   %s: %s", dir, k, redact.Personal(redactURL(v)))
 	}
+}
+
+// debugBody is a body as --debug shows it: its shape without personal data, or with
+// DebugFullBodies (ICORE_DEBUG_BODIES=full) the whole body with secrets and email
+// addresses removed.
+func (c *Client) debugBody(b []byte) string {
+	if c.DebugFullBodies {
+		return redact.Personal(redact.JSON(b))
+	}
+	return redact.Shape(b)
 }
 
 func truncate(s string, n int) string {
@@ -448,7 +461,7 @@ func NewRequestID() string {
 }
 
 // redactURL hides credential-like query parameters (the shared rule in package redact).
-func redactURL(u string) string { return redact.Text(u) }
+func redactURL(u string) string { return redact.URL(u) }
 
 func firstNonEmpty(v ...string) string {
 	for _, s := range v {

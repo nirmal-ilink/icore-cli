@@ -177,7 +177,7 @@ Requires the Admin or Developer role.`,
 				return err
 			}
 			if !wait {
-				if err := app.print(started, func(w io.Writer) { fmt.Fprintf(w, "Started run %s\n", started.RunID) }); err != nil {
+				if err := app.print(started, func(w io.Writer) { fmt.Fprintf(w, "Started run %s\n", oneLine(started.RunID)) }); err != nil {
 					return err
 				}
 				app.hint("Next: icore run wait %s", started.RunID)
@@ -475,9 +475,9 @@ a terminal; scripts must pass --yes. Requires the Admin or Developer role.`,
 			}
 			return app.print(res, func(w io.Writer) {
 				if res.AlreadyFinished {
-					fmt.Fprintf(w, "Run %s had already finished; nothing to cancel.\n", res.RunID)
+					fmt.Fprintf(w, "Run %s had already finished; nothing to cancel.\n", oneLine(res.RunID))
 				} else {
-					fmt.Fprintf(w, "Cancelled run %s\n", res.RunID)
+					fmt.Fprintf(w, "Cancelled run %s\n", oneLine(res.RunID))
 				}
 			})
 		},

@@ -47,7 +47,7 @@ icore tells you the right command.`,
 			if m := release.DetectInstallMethod(exe); m != release.MethodScript {
 				return &Error{Code: ExitUsage, Message: fmt.Sprintf("icore was installed with %s", m), Hint: "upgrade it with: " + release.UpgradeHint(m)}
 			}
-			client := release.NewClient(stateDirOrEmpty())
+			client := release.NewClient(stateDirOrEmpty(), app.releaseHTTP())
 			target := version
 			if target == "" {
 				target, err = client.Latest(cmd.Context())

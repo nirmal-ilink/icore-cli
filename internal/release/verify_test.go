@@ -30,7 +30,7 @@ func TestSigstoreVerifierAgainstPublishedRelease(t *testing.T) {
 	base := DefaultBase + "/download/v0.0.2/"
 	sums := get(base + "checksums.txt")
 	bundle := get(base + "checksums.txt.sigstore.json")
-	v := SigstoreVerifier(t.TempDir())
+	v := SigstoreVerifier(t.TempDir(), nil)
 	if err := v(sums, bundle); err != nil {
 		t.Fatalf("published release did not verify: %v", err)
 	}

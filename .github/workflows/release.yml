@@ -12,16 +12,31 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Tests run with a read-only token; only the job below can write or sign.
+  # Tests and security gates run with a read-only token; only the job below can write
+  # or sign. A tag releases only a commit that is on main and passes every gate.
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
+      - name: The tagged commit is on main
+        run: |
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "refusing: $GITHUB_SHA is not on main"; exit 1; }
+      - run: go mod verify
       - run: go vet ./...
       - run: go test ./...
+      - name: Security lint (gosec)
+        run: go run github.com/securego/gosec/v2/cmd/gosec@v2.30.0 -quiet ./...
+      - name: Dependency vulnerabilities (govulncheck)
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+      - name: Secret scan (gitleaks, full history)
+        run: go run github.com/zricethezav/gitleaks/v8@v8.30.1 git --redact --exit-code 1 .
 
   release:
     needs: test

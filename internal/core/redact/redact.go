@@ -99,8 +99,12 @@ func Text(s string) string {
 	for _, re := range tokenPatterns {
 		s = re.ReplaceAllString(s, "[REDACTED]")
 	}
-	return s
+	return urlUserinfo.ReplaceAllString(s, "${1}[REDACTED]@")
 }
+
+// urlUserinfo matches credentials embedded in a URL (scheme://user:password@host),
+// such as a JDBC or database connection string in a log line.
+var urlUserinfo = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.\-]*://)[^/\s:@]+:[^/\s@]+@`)
 
 // JSON returns body with the values of secret-like keys replaced, at any depth, and
 // token-shaped strings removed. Non-JSON bodies only get the token scrub.

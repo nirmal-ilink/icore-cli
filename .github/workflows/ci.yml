@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Weekly, so a newly published vulnerability in a dependency is found even when
+  # nothing in this repository changes.
+  schedule:
+    - cron: "17 5 * * 1"
 
 permissions:
   contents: read
@@ -21,6 +25,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
@@ -36,6 +42,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
@@ -43,6 +50,8 @@ jobs:
         run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
       - name: Security lint (gosec)
         run: go run github.com/securego/gosec/v2/cmd/gosec@v2.30.0 -quiet ./...
+      - name: Module checksums match go.sum (go mod verify)
+        run: go mod verify
       - name: Dependency vulnerabilities (govulncheck)
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
       - name: Secret scan (gitleaks, full history)
@@ -60,6 +69,17 @@ jobs:
           version: v2.20.4
           args: release --snapshot --clean --skip=sign,sbom
 
+  # Pull requests: refuse a new dependency with a known vulnerability (moderate or
+  # worse) or a licence outside the allow list.
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
+          allow-licenses: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, MPL-2.0, Unlicense, CC0-1.0, 0BSD
+
   # Signs in to the live iCORE app as the CI service principal (icore-cli-ci, role
   # Developer). Pushes to main only: pull requests, including from forks, never get
   # the secret.
@@ -68,9 +88,10 @@ jobs:
     needs: [test, audit]
     runs-on: ubuntu-latest
     environment: e2e
+    # The secret is given only to the steps that run icore, not to checkout,
+    # setup-go or the build.
     env:
       ICORE_CLIENT_ID: ${{ vars.ICORE_CLIENT_ID }}
-      ICORE_CLIENT_SECRET: ${{ secrets.ICORE_CLIENT_SECRET }}
       ICORE_APP_URL: ${{ vars.ICORE_APP_URL }}
       ICORE_HOST: ${{ vars.ICORE_HOST }}
     steps:
@@ -82,8 +103,12 @@ jobs:
           go-version-file: go.mod
       - run: go build -o icore ./cmd/icore
       - name: auth status as the service principal
+        env:
+          ICORE_CLIENT_SECRET: ${{ secrets.ICORE_CLIENT_SECRET }}
         run: |
           ./icore auth status
           ./icore auth status --json | python3 -c 'import sys,json; d=json.load(sys.stdin); assert d["method"]=="service-principal" and d["role"]=="Developer", d; print("ok:", d["email"], d["role"])'
       - name: doctor
+        env:
+          ICORE_CLIENT_SECRET: ${{ secrets.ICORE_CLIENT_SECRET }}
         run: ./icore doctor

@@ -110,6 +110,7 @@ var envVarInfos = []envVarInfo{
 	{"ICORE_CREDENTIAL_STORE", "keychain or file (default: keychain, file if none)"},
 	{"ICORE_NO_UPDATE_NOTIFIER", "set to 1 to turn off the new-version notice"},
 	{"ICORE_RELEASES_URL", "mirror of the GitHub Releases layout (https only)"},
+	{"ICORE_TELEMETRY", "0 turns off every call icore makes on its own (the release check); icore sends no telemetry"},
 	{"ICORE_MCP_TOKEN", "bearer token for icore mcp serve --http (at least 32 characters)"},
 	{"NO_COLOR", "any value turns colour off"},
 	{"HTTPS_PROXY / NO_PROXY", "proxy settings, honoured for every request"},

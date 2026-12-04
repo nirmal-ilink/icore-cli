@@ -5,6 +5,26 @@ While the major version is 0, minor releases may change commands and JSON fields
 
 ## Unreleased
 
+## v0.5.0
+
+Security and privacy.
+
+### Added
+- `ICORE_TELEMETRY=0` turns off every call icore makes on its own (the release check, also in `icore doctor`). icore sends no telemetry; every outbound destination is listed in `icore help environment` and the README.
+- `ICORE_DEBUG_BODIES=full` for whole bodies in `--debug` output (secrets and emails still removed).
+- The install scripts verify GitHub build provenance with `gh attestation verify` when `gh` is installed and signed in.
+
+### Changed
+- `--debug` no longer shows personal data. Bodies are logged as their shape (ids, statuses, codes, timestamps and numbers are kept), email addresses are removed, search and user filters are masked, and credentials in URLs are removed.
+- `--ca-cert` and `HTTPS_PROXY` now also apply to release checks, upgrades and the Sigstore trust-root fetch.
+- `audit export` prefixes spreadsheet-formula cells with `'`.
+- `--json` and jsonl output escape C1 control characters.
+- Token refreshes are serialised with an OS file lock.
+- `icore mcp serve --http` writes its bearer token to an owner-only file instead of stderr.
+- MCP: confirmations are single-use and expire after 5 minutes; a `--domain`-scoped server does not offer the audit log.
+- A `.icore.toml` that picks the profile is announced on stderr.
+- Release tags must be on `main` and pass the security gates; CI adds a weekly vulnerability scan, `go mod verify` and dependency review on pull requests.
+
 ## v0.4.0
 
 AI agents.

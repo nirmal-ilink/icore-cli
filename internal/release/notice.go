@@ -28,9 +28,23 @@ var ciEnvVars = []string{
 	"JENKINS_URL", "TEAMCITY_VERSION", "BITBUCKET_BUILD_NUMBER", "CODEBUILD_BUILD_ID",
 }
 
+// TelemetryOff reports ICORE_TELEMETRY=0 (or false/off/no). icore sends no telemetry
+// at all; the switch also stops the only call it makes on its own, the release check,
+// so that "=0" means no outbound call except those a command makes for its job.
+func TelemetryOff() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("ICORE_TELEMETRY"))) {
+	case "0", "false", "off", "no":
+		return true
+	}
+	return false
+}
+
 // NoticeDisabled reports whether the update notice must be skipped in this environment.
 func NoticeDisabled() bool {
 	if v := strings.ToLower(os.Getenv("ICORE_NO_UPDATE_NOTIFIER")); v != "" && v != "0" && v != "false" {
+		return true
+	}
+	if TelemetryOff() {
 		return true
 	}
 	for _, k := range ciEnvVars {
@@ -108,8 +122,14 @@ func (n *Notifier) write(st checkState) {
 		return
 	}
 	b, _ := json.Marshal(st)
-	tmp := n.statePath + ".tmp"
-	if os.WriteFile(tmp, b, 0o600) == nil {
-		_ = os.Rename(tmp, n.statePath)
+	f, err := os.CreateTemp(filepath.Dir(n.statePath), ".update-check-*.tmp")
+	if err != nil {
+		return
 	}
+	tmp := f.Name()
+	_, werr := f.Write(b)
+	if cerr := f.Close(); werr == nil && cerr == nil && os.Rename(tmp, n.statePath) == nil {
+		return
+	}
+	_ = os.Remove(tmp)
 }

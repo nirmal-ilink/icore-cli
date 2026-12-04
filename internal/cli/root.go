@@ -35,6 +35,8 @@ type App struct {
 	rt rtState
 	// noProjectConfig ignores .icore.toml (set by mcp serve).
 	noProjectConfig bool
+	// projectNoted is set once the "profile from .icore.toml" note was printed.
+	projectNoted bool
 	// interactive overrides terminal detection in tests.
 	interactive *bool
 }
@@ -147,7 +149,7 @@ func Execute(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 	var notifier *release.Notifier
 	if isTerminal(stderr) && !skipsNotice(args) && updateCheckEnabled() {
 		if dir, err := paths.StateDir(); err == nil {
-			notifier = release.StartNotifier(dir, buildinfo.Version, release.NewClient(dir))
+			notifier = release.StartNotifier(dir, buildinfo.Version, release.NewClient(dir, notifierHTTP()))
 		}
 	}
 

@@ -85,3 +85,37 @@ func fakeJWT() string {
 	part := func(s string) string { return base64.RawURLEncoding.EncodeToString([]byte(s)) }
 	return part(`{"alg":"none"}`) + "." + part(`{"sub":"test-only","exp":1}`) + "." + part("not-a-signature")
 }
+
+func TestShapeKeepsOnlyNonPersonalValues(t *testing.T) {
+	got := Shape([]byte(`{"pairs":[{"runId":"r1","legalName":"Jane Doe","email":"jane@x.org","confidence":0.9,"status":"pending","matchedAt":"2026-01-01","password":"p","note":"••"}],"error":"denied for jane@x.org","total":1}`))
+	for _, want := range []string{`"runId":"r1"`, `"legalName":"<string 8>"`, `"email":"<string 10>"`, `"confidence":0.9`, `"status":"pending"`, `"matchedAt":"2026-01-01"`, `"password":"[REDACTED]"`, `"note":"[REDACTED]"`, `"error":"denied for [EMAIL]"`, `"total":1`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %s in %s", want, got)
+		}
+	}
+	if Shape([]byte("<html>Jane</html>")) != "[17 bytes, not JSON]" {
+		t.Error("non-JSON body")
+	}
+}
+
+func TestURLMasksSearchAndPeople(t *testing.T) {
+	got := URL("https://h/api/match-review?search=Jane+Doe&user=jane%40x.org&page=2&code=abc&runId=r1")
+	for _, leak := range []string{"Jane", "jane", "abc"} {
+		if strings.Contains(got, leak) {
+			t.Errorf("%q leaks %s", got, leak)
+		}
+	}
+	if !strings.Contains(got, "page=2") || !strings.Contains(got, "runId=r1") {
+		t.Errorf("lost safe params: %s", got)
+	}
+	if Personal("by bob.smith@corp.example.com at noon") != "by [EMAIL] at noon" {
+		t.Error("email not removed")
+	}
+}
+
+func TestTextRemovesURLCredentials(t *testing.T) {
+	got := Text("connect failed: jdbc:sqlserver://sa:Sup3rS3cret@db.example.com:1433 and postgres://u:p@h/db")
+	if strings.Contains(got, "Sup3rS3cret") || strings.Contains(got, "u:p@") || !strings.Contains(got, "db.example.com") {
+		t.Errorf("%q", got)
+	}
+}

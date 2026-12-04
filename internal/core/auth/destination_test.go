@@ -55,3 +55,17 @@ func TestDiscoverRejectsForeignEndpoints(t *testing.T) {
 		t.Fatalf("foreign endpoints accepted: %+v", e)
 	}
 }
+
+func TestDeriveHostNeedsNoNetwork(t *testing.T) {
+	if h := DeriveHost("https://icore-7405615067070380.0.azure.databricksapps.com"); h != "https://adb-7405615067070380.0.azuredatabricks.net" {
+		t.Errorf("azure: %q", h)
+	}
+	if h := DeriveHost("https://icore.example.com"); h != "" {
+		t.Errorf("non-azure: %q", h)
+	}
+	// An env token for workspace A is refused for an app in workspace B even with no ICORE_HOST.
+	app := "https://icore-2222222222222222.0.azure.databricksapps.com"
+	if err := CheckDestination(app, DeriveHost("https://other-1111111111111111.0.azure.databricksapps.com")); err == nil {
+		t.Error("cross-workspace app accepted")
+	}
+}

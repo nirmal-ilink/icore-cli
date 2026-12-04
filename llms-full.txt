@@ -143,6 +143,7 @@ With --json, errors are written to stderr as {"error": {"code", "exit_code", "me
 - `ICORE_CREDENTIAL_STORE`: keychain or file (default: keychain, file if none)
 - `ICORE_NO_UPDATE_NOTIFIER`: set to 1 to turn off the new-version notice
 - `ICORE_RELEASES_URL`: mirror of the GitHub Releases layout (https only)
+- `ICORE_TELEMETRY`: 0 turns off every call icore makes on its own (the release check); icore sends no telemetry
 - `ICORE_MCP_TOKEN`: bearer token for icore mcp serve --http (at least 32 characters)
 - `NO_COLOR`: any value turns colour off
 - `HTTPS_PROXY / NO_PROXY`: proxy settings, honoured for every request
@@ -168,14 +169,25 @@ Environment variables (flags win over these; these win over config files):
   ICORE_CREDENTIAL_STORE   keychain or file (default: keychain, file if none)
   ICORE_NO_UPDATE_NOTIFIER set to 1 to turn off the "new version" notice
   ICORE_RELEASES_URL       mirror of the GitHub Releases layout (https only)
+  ICORE_TELEMETRY          0 turns off every call icore makes on its own (the
+                           release check); icore sends no telemetry at all
+  ICORE_MCP_TOKEN          bearer token for icore mcp serve --http (32+ characters)
 
   NO_COLOR                 any value turns colour off
   HTTPS_PROXY / NO_PROXY   proxy settings, honoured for every request
 
-icore sends no telemetry. Its only call outside your iCORE workspace is the
-once-a-day release check against GitHub (user agent icore-cli/<version>), which
-ICORE_NO_UPDATE_NOTIFIER=1 or "icore config set update_check false" turns off,
-and which never runs in CI.
+icore sends no telemetry: no usage data, no crash reports, no identifiers. It
+connects only to:
+  - your iCORE app (every command that reads or writes iCORE)
+  - your Databricks workspace (sign-in and token refresh)
+  - GitHub Releases (github.com, and GitHub's download host it redirects to,
+    or ICORE_RELEASES_URL): the once-a-day release check, icore doctor and
+    icore upgrade
+  - the Sigstore trust root (tuf-repo-cdn.sigstore.dev), only when icore upgrade
+    verifies a release signature
+The release check runs only on a terminal and never in CI. ICORE_TELEMETRY=0,
+ICORE_NO_UPDATE_NOTIFIER=1 or "icore config set update_check false" turns it off.
+All of these honour HTTPS_PROXY, NO_PROXY and --ca-cert / ICORE_CA_CERT.
 
 ## Topic: exit-codes
 
@@ -974,8 +986,9 @@ Serve MCP. By default it speaks MCP on stdin/stdout, which is how MCP clients
 
 --http serves the streamable HTTP transport on a loopback address only
 (127.0.0.1 or ::1). Every request needs "Authorization: Bearer <token>": the
-token is ICORE_MCP_TOKEN (at least 32 characters) or a random one printed to
-stderr at start. Requests that carry an Origin header (browsers) are refused.
+token is ICORE_MCP_TOKEN (at least 32 characters) or a random one, which is
+written at start to an owner-only file in the state folder (named on stderr).
+Requests that carry an Origin header (browsers) are refused.
 
 Sign in first (icore auth login); the server uses the selected profile's
 credential and refreshes it as needed. A project's .icore.toml is ignored: pass

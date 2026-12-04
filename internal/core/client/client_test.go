@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -189,7 +190,7 @@ func TestDebugLogsRedactCredentials(t *testing.T) {
 			t.Fatalf("debug log leaks %q:\n%s", leak, out)
 		}
 	}
-	if !strings.Contains(out, `"host":"h"`) || !strings.Contains(out, "Set-Cookie: [REDACTED]") {
+	if !strings.Contains(out, `"host":"<string 1>"`) || !strings.Contains(out, `"connectionId":"c1"`) || !strings.Contains(out, "Set-Cookie: [REDACTED]") {
 		t.Fatalf("debug log missing expected detail:\n%s", out)
 	}
 }
@@ -217,4 +218,39 @@ func TestSensitiveBodyNeverLogged(t *testing.T) {
 func fakeJWT() string {
 	part := func(s string) string { return base64.RawURLEncoding.EncodeToString([]byte(s)) }
 	return part(`{"alg":"none"}`) + "." + part(`{"sub":"test-only","exp":1}`) + "." + part("not-a-signature")
+}
+
+// TestDebugHidesPersonalData: by default --debug shows the shape of bodies, not the
+// people and records in them; ICORE_DEBUG_BODIES=full shows values but still no
+// emails or secrets.
+func TestDebugHidesPersonalData(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("X-Forwarded-Email", "jane.doe@example.com")
+		w.Write([]byte(`{"pairs":[{"runId":"r1","legalNameA":"Jane Doe Clinic","decidedBy":"jane.doe@example.com","confidence":0.91,"status":"pending","decidedAt":"2026-12-04T10:00:00Z"}],"total":1,"error":"denied for bob@example.org"}`))
+	}))
+	defer srv.Close()
+	src, _ := auth.Resolve("p", "", auth.Env{Token: "t"}, nil, srv.Client())
+	for _, full := range []bool{false, true} {
+		var log strings.Builder
+		c := New(srv.URL, src, srv.Client())
+		c.Debug, c.DebugBodies, c.DebugFullBodies = &log, true, full
+		if _, err := c.Do(context.Background(), Request{Method: "GET", Path: "/api/match-review", Query: url.Values{"search": {"Jane Doe"}, "page": {"2"}}}, nil); err != nil {
+			t.Fatal(err)
+		}
+		out := log.String()
+		for _, leak := range []string{"jane.doe@example.com", "bob@example.org", "Jane+Doe", "Jane%20Doe", "Jane Doe&"} {
+			if strings.Contains(out, leak) {
+				t.Errorf("full=%v: debug log leaks %q: %s", full, leak, out)
+			}
+		}
+		if !full && strings.Contains(out, "Jane Doe Clinic") {
+			t.Errorf("record data in the default debug log: %s", out)
+		}
+		for _, want := range []string{`"runId":"r1"`, `"confidence":0.91`, `"status":"pending"`, `"decidedAt":"2026-12-04T10:00:00Z"`, "page=2", "[EMAIL]"} {
+			if !strings.Contains(out, want) {
+				t.Errorf("full=%v: debug log lacks %s: %s", full, want, out)
+			}
+		}
+	}
 }

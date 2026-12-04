@@ -235,8 +235,13 @@ func TestMCPHTTPLoopback(t *testing.T) {
 		if rest, ok := strings.CutPrefix(line, "icore MCP server on "); ok {
 			url = rest
 		}
-		if rest, ok := strings.CutPrefix(line, "Bearer token: "); ok {
-			token = rest
+		if rest, ok := strings.CutPrefix(line, "Bearer token: in "); ok {
+			file, _, _ := strings.Cut(rest, " (")
+			b, err := os.ReadFile(file)
+			if err != nil {
+				t.Fatalf("token file: %v", err)
+			}
+			token = strings.TrimSpace(string(b))
 		}
 	}
 	go io.Copy(io.Discard, stderr)

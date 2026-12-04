@@ -211,6 +211,9 @@ func newAuditExportCmd(app *App) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if data, err = neutraliseCSV(data); err != nil {
+				return &Error{Code: ExitError, Message: "iCORE returned CSV that does not parse: " + err.Error()}
+			}
 			if file == "-" {
 				_, err := app.Stdout.Write(data)
 				return err
@@ -332,4 +335,38 @@ func writeFileAtomicMode(path string, data []byte, mode os.FileMode, force bool)
 		return err
 	}
 	return nil
+}
+
+// neutraliseCSV prefixes cells that a spreadsheet would run as a formula (they start
+// with =, +, -, @, tab or carriage return) with a single quote. Audit events carry
+// text other people typed (names, notes), so the export must not run it.
+func neutraliseCSV(data []byte) ([]byte, error) {
+	bom := []byte{0xef, 0xbb, 0xbf}
+	hadBOM := bytes.HasPrefix(data, bom)
+	r := csv.NewReader(bytes.NewReader(bytes.TrimPrefix(data, bom)))
+	r.FieldsPerRecord = -1
+	var buf bytes.Buffer
+	if hadBOM {
+		buf.Write(bom)
+	}
+	w := csv.NewWriter(&buf)
+	for {
+		rec, err := r.Read()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return nil, err
+		}
+		for i, c := range rec {
+			if c != "" && strings.ContainsRune("=+-@\t\r", rune(c[0])) {
+				rec[i] = "'" + c
+			}
+		}
+		if err := w.Write(rec); err != nil {
+			return nil, err
+		}
+	}
+	w.Flush()
+	return buf.Bytes(), w.Error()
 }

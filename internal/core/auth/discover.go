@@ -42,3 +42,15 @@ func DiscoverHost(ctx context.Context, hc *http.Client, appURL string) (host str
 	}
 	return "", false, fmt.Errorf("could not work out the Databricks workspace for %s; pass --host https://<workspace>", appURL)
 }
+
+// DeriveHost returns the workspace host an Azure app URL names, or "" (no network).
+func DeriveHost(appURL string) string {
+	u, err := url.Parse(appURL)
+	if err != nil {
+		return ""
+	}
+	if m := azureAppRe.FindStringSubmatch(u.Hostname()); m != nil {
+		return fmt.Sprintf("https://adb-%s.%s.azuredatabricks.net", m[1], m[2])
+	}
+	return ""
+}

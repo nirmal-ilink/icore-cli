@@ -877,13 +877,44 @@ func TestMCPConfirmOnLegacyProtocol(t *testing.T) {
 	}
 }
 
-// TestMCPConfirmationIsBoundToTheCall: an answer given for one call does not approve
-// another (different arguments mean a different request state).
+// TestMCPConfirmationIsBoundToTheCall: an answer counts once, for the exact call it
+// was asked about, and only for a few minutes.
 func TestMCPConfirmationIsBoundToTheCall(t *testing.T) {
-	a := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "icore_cancel_run", Arguments: json.RawMessage(`{"run_id":"r1","confirm":true}`)}}
-	b := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "icore_cancel_run", Arguments: json.RawMessage(`{"confirm":true, "run_id":"r1"}`)}}
-	c := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "icore_cancel_run", Arguments: json.RawMessage(`{"run_id":"r2","confirm":true}`)}}
-	if callState(a) != callState(b) || callState(a) == callState(c) {
-		t.Error("request state must follow the arguments, not their formatting")
+	mk := func(args string) *mcp.CallToolRequest {
+		return &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "icore_cancel_run", Arguments: json.RawMessage(args)}}
+	}
+	now := time.Now()
+	st := newCallState(mk(`{"run_id":"r1","confirm":true}`), now)
+	if err := spendCallState(mk(`{"run_id":"r2","confirm":true}`), st, now); err == nil {
+		t.Error("an answer for r1 approved r2")
+	}
+	if err := spendCallState(mk(`{"confirm":true, "run_id":"r1"}`), st, now.Add(confirmTTL+time.Second)); err == nil {
+		t.Error("an expired answer was accepted")
+	}
+	if err := spendCallState(mk(`{"confirm":true, "run_id":"r1"}`), st, now); err != nil {
+		t.Errorf("the answer for this call (reformatted arguments): %v", err)
+	}
+	if err := spendCallState(mk(`{"run_id":"r1","confirm":true}`), st, now); err == nil {
+		t.Error("an answer was used twice")
+	}
+	if err := spendCallState(mk(`{"run_id":"r1","confirm":true}`), "garbage", now); err == nil {
+		t.Error("a forged state was accepted")
+	}
+}
+
+func TestMCPScopedServerHidesOtherDomains(t *testing.T) {
+	srv := mcpFixtureServer(t)
+	setupEnv(t, srv.URL)
+	t.Setenv("ICORE_DOMAINS", "banking")
+	cs := mcpSession(t, mcpOptions{})
+	if res, err := callTool(t, cs, "icore_search_audit", nil); err != nil || !res.IsError {
+		t.Error("a domain-scoped server returned the whole audit log")
+	}
+	res, err := callTool(t, cs, "icore_list_domains", nil)
+	if err != nil || res.IsError {
+		t.Fatalf("%v %s", err, resultText(res))
+	}
+	if d := normJSON(t, res.StructuredContent).(map[string]any)["domains"].([]any); len(d) != 0 {
+		t.Errorf("healthcare listed on a banking server: %v", d)
 	}
 }

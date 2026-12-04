@@ -287,3 +287,35 @@ func TestNotifierUsesFreshCacheWithoutNetwork(t *testing.T) {
 		t.Fatal("dev builds must not get a notifier")
 	}
 }
+
+func TestDownloaderRefusesPlainHTTPRedirectsAndOversizeEntries(t *testing.T) {
+	mk := func(u string) *http.Request { r, _ := http.NewRequest("GET", u, nil); return r }
+	if httpsRedirectsOnly(mk("http://evil.example/x"), nil) == nil {
+		t.Error("redirect to http accepted")
+	}
+	if httpsRedirectsOnly(mk("https://objects.githubusercontent.com/x"), nil) != nil {
+		t.Error("https redirect refused")
+	}
+	if httpsRedirectsOnly(mk("http://127.0.0.1:9/x"), nil) != nil {
+		t.Error("loopback test mirror refused")
+	}
+	if _, err := readAllMax(strings.NewReader("12345"), 4); err == nil {
+		t.Error("oversize entry truncated instead of refused")
+	}
+	if b, err := readAllMax(strings.NewReader("1234"), 4); err != nil || string(b) != "1234" {
+		t.Errorf("exact size: %v %q", err, b)
+	}
+}
+
+func TestTelemetryOffStopsTheReleaseCheck(t *testing.T) {
+	for _, k := range ciEnvVars {
+		t.Setenv(k, "")
+	}
+	t.Setenv("ICORE_NO_UPDATE_NOTIFIER", "")
+	for v, off := range map[string]bool{"0": true, "false": true, "OFF": true, "no": true, "1": false, "": false} {
+		t.Setenv("ICORE_TELEMETRY", v)
+		if TelemetryOff() != off || NoticeDisabled() != off {
+			t.Errorf("ICORE_TELEMETRY=%q: off=%v notice disabled=%v", v, TelemetryOff(), NoticeDisabled())
+		}
+	}
+}

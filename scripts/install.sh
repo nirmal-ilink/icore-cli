@@ -14,13 +14,17 @@
 # Never needs sudo unless you choose a folder that needs it.
 set -eu
 
+# Everything runs from main, called on the last line: a download cut short cannot
+# run half a script.
+main() {
+
 REPO="nirmal-ilink/icore-cli"
 BASE="${ICORE_RELEASES_URL:-https://github.com/$REPO/releases}"
 BASE="${BASE%/}"
 # Downloads use https only. Plain http is accepted for a loopback mirror (testing).
 case "$BASE" in
   https://*) PROTO='=https' ;;
-  http://127.0.0.1*|http://localhost*) PROTO='=http,https' ;;
+  http://127.0.0.1|http://127.0.0.1[:/]*|http://localhost|http://localhost[:/]*) PROTO='=http,https' ;;
   *) printf 'icore install: ICORE_RELEASES_URL must use https\n' >&2; exit 1 ;;
 esac
 VERSION="${ICORE_VERSION:-}"
@@ -107,8 +111,12 @@ if command -v cosign >/dev/null 2>&1 && [ "${ICORE_SKIP_SIGNATURE:-0}" != 1 ]; t
     --certificate-oidc-issuer https://token.actions.githubusercontent.com >/dev/null 2>&1 \
     || fail "signature verification of checksums.txt failed; nothing was installed"
   say "Signature verified (cosign, Sigstore)."
+elif command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1 && [ "${ICORE_SKIP_SIGNATURE:-0}" != 1 ]; then
+  gh attestation verify "$TMP/$ASSET" --repo "$REPO" >/dev/null 2>&1     || fail "build provenance verification of $ASSET failed; nothing was installed"
+  say "Provenance verified (gh attestation, Sigstore)."
 else
-  say "Note: cosign not found, so only the checksum was checked. icore upgrade always verifies signatures."
+  say "Note: neither cosign nor a signed-in gh was found, so only the checksum was checked:"
+  say "this trusts GitHub's TLS. icore upgrade always verifies signatures."
 fi
 
 # --- install atomically ----------------------------------------------------
@@ -129,3 +137,6 @@ esac
 "$INSTALL_DIR/icore" version >&2 || true
 say ""
 say "Next: icore init"
+}
+
+main "$@"

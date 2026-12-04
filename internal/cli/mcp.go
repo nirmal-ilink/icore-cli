@@ -738,6 +738,11 @@ func buildMCPCatalog(c *mcpCatalog) {
 			}
 		}),
 		func(ctx context.Context, a *api.API, in auditIn) (mcpPage[api.AuditEvent], error) {
+			if h.scoped() {
+				return mcpPage[api.AuditEvent]{}, &Error{Code: ExitUsage,
+					Message: "the audit log covers every domain, so a server started with --domain does not offer it",
+					Hint:    "use icore audit list, or a server without --domain"}
+			}
 			f := api.AuditFilter{Since: in.Since, Until: in.Until, Module: in.Module, User: in.User, Status: in.Status}
 			if err := validateAudit(f); err != nil {
 				return mcpPage[api.AuditEvent]{}, err
@@ -757,6 +762,15 @@ func buildMCPCatalog(c *mcpCatalog) {
 		desc: "Business domains (healthcare, banking, ...) that hold entities or connectors, with counts."},
 		nil, func(ctx context.Context, a *api.API, _ struct{}) (domainsOut, error) {
 			d, err := a.Domains(ctx)
+			if scope := h.domains(); len(scope) > 0 && err == nil {
+				kept := []api.Domain{}
+				for _, x := range d {
+					if oneOf(strings.ToLower(x.Domain), lower(scope)...) {
+						kept = append(kept, x)
+					}
+				}
+				d = kept
+			}
 			if d == nil {
 				d = []api.Domain{}
 			}
@@ -1057,3 +1071,11 @@ func tierRank(s string) int {
 
 // mcpProtocolVersions narrows the protocol versions offered (tests only; nil = all).
 var mcpProtocolVersions []string
+
+func lower(ss []string) []string {
+	out := make([]string, len(ss))
+	for i, s := range ss {
+		out[i] = strings.ToLower(s)
+	}
+	return out
+}

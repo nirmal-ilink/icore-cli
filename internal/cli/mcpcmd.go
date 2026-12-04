@@ -27,6 +27,7 @@ import (
 
 	"github.com/nirmal-ilink/icore-cli/internal/core/auth"
 	"github.com/nirmal-ilink/icore-cli/internal/core/config"
+	"github.com/nirmal-ilink/icore-cli/internal/core/paths"
 )
 
 func newMCPCmd(app *App) *cobra.Command {
@@ -67,8 +68,9 @@ func newMCPServeCmd(app *App) *cobra.Command {
 
 --http serves the streamable HTTP transport on a loopback address only
 (127.0.0.1 or ::1). Every request needs "Authorization: Bearer <token>": the
-token is ICORE_MCP_TOKEN (at least 32 characters) or a random one printed to
-stderr at start. Requests that carry an Origin header (browsers) are refused.
+token is ICORE_MCP_TOKEN (at least 32 characters) or a random one, which is
+written at start to an owner-only file in the state folder (named on stderr).
+Requests that carry an Origin header (browsers) are refused.
 
 Sign in first (icore auth login); the server uses the selected profile's
 credential and refreshes it as needed. A project's .icore.toml is ignored: pass
@@ -197,7 +199,21 @@ func serveMCPHTTP(ctx context.Context, app *App, o mcpOptions, addr string) erro
 	if fromEnv {
 		fmt.Fprintln(app.Stderr, "Bearer token: from ICORE_MCP_TOKEN")
 	} else {
-		fmt.Fprintf(app.Stderr, "Bearer token: %s\n", token)
+		// The token goes to an owner-only file, not to stderr, which MCP clients log.
+		dir, err := paths.StateDir()
+		if err == nil {
+			err = os.MkdirAll(dir, 0o700)
+		}
+		tokenFile := filepath.Join(dir, "mcp-http-token")
+		if err == nil {
+			err = writeFileAtomicMode(tokenFile, []byte(token+"\n"), 0o600, true)
+		}
+		if err != nil {
+			_ = ln.Close()
+			return fmt.Errorf("writing the bearer token file: %w", err)
+		}
+		defer os.Remove(tokenFile)
+		fmt.Fprintf(app.Stderr, "Bearer token: in %s (readable only by you; removed when the server stops)\n", tokenFile)
 	}
 	errc := make(chan error, 1)
 	go func() { errc <- srv.Serve(ln) }()

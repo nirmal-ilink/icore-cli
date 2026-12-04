@@ -173,7 +173,7 @@ connection drops, check with icore connector list before creating again.`,
 				return redactSecret(err, secret)
 			}
 			res := createdConnector{ID: id, Name: spec.Name}
-			if err := app.print(res, func(w io.Writer) { fmt.Fprintf(w, "Created connector %q (%s)\n", spec.Name, id) }); err != nil {
+			if err := app.print(res, func(w io.Writer) { fmt.Fprintf(w, "Created connector %q (%s)\n", spec.Name, oneLine(id)) }); err != nil {
 				return err
 			}
 			app.hint("Next: icore connector test %s", id)
@@ -297,7 +297,7 @@ or Developer role.`,
 				return err
 			}
 			return app.print(deletedConnector{ID: c.ID, Deleted: true}, func(w io.Writer) {
-				fmt.Fprintf(w, "Deleted connector %q (%s)\n", c.Name, c.ID)
+				fmt.Fprintf(w, "Deleted connector %q (%s)\n", c.Name, oneLine(c.ID))
 			})
 		},
 	}

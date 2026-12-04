@@ -78,7 +78,7 @@ Every release publishes:
 
 `icore upgrade` always verifies the signature itself. The signer must be this repository's release workflow for a version tag, and the signature must be in the public Rekor transparency log. It refuses an unsigned or tampered release.
 
-The install scripts check the signature too when `cosign` is on your PATH. A missing signature is then an error, not a warning. To check by hand:
+The install scripts check the archive's SHA-256 against `checksums.txt` every time. They also check the signature when `cosign` is on your PATH, or the GitHub build provenance when `gh` is installed and signed in; a failed or missing check is then an error, not a warning. With neither tool, the checksum and the archive come from the same place, so the one-line install trusts GitHub's TLS. For a first install on a machine that must not trust that alone, install `cosign` or `gh` first, or check by hand:
 
 ```sh
 cosign verify-blob checksums.txt \
@@ -135,7 +135,7 @@ icore golden list --entity 92237bcf-...
 | `--dry-run` | On every write: validate and print the exact request; nothing is sent. `review bulk --dry-run` asks iCORE for its real preview count. |
 | `-y`, `--yes` | Skip confirmation. Destructive commands need it when there is no terminal. |
 | `--domain` | Limit to domains (repeatable). |
-| `--verbose` / `--debug` | `--verbose` logs one line per request to stderr (method, URL, status, time, request id). `--debug` adds headers and bodies, truncated, with secrets and tokens redacted. Bodies can include record data. |
+| `--verbose` / `--debug` | `--verbose` logs one line per request to stderr (method, URL, status, time, request id). `--debug` adds headers and the shape of each body. Personal data is left out: search text, user filters, email addresses and record values are masked, and only ids, statuses, codes, timestamps and numbers are shown. Secrets and tokens are always removed. `ICORE_DEBUG_BODIES=full` logs whole bodies (still without secrets or emails) when you need them. |
 | `--no-color` | No colour. Colour is only used on terminals; `NO_COLOR=1` and `TERM=dumb` also turn it off. |
 
 More: `icore help output` (formats and the JSON contract), `icore help exit-codes`, `icore help environment`. Each command's JSON Schema is in [docs/json](docs/json/README.md).
@@ -236,13 +236,26 @@ Precedence, strongest first: **flags > `ICORE_*` environment variables > `.icore
 | output | `--output`, `-o`, `--json` | `ICORE_OUTPUT` | `table`, `json`, `yaml`, `jsonl` |
 | ca_cert | `--ca-cert` | `ICORE_CA_CERT` | extra CA certificates (corporate TLS inspection) |
 | client_id | `auth login --client-id` | `ICORE_OAUTH_CLIENT_ID` | OAuth client for browser sign-in (default `databricks-cli`) |
-| update_check | | `ICORE_NO_UPDATE_NOTIFIER=1` | `config set update_check false` |
+| update_check | | `ICORE_NO_UPDATE_NOTIFIER=1` or `ICORE_TELEMETRY=0` | `config set update_check false` |
 
 Files:
 - **User config:** `~/.config/icore/config.toml` (`%APPDATA%\icore\config.toml` on Windows). It never holds secrets.
 - **State** (update checks, the fallback credential file, refresh locks): `~/.local/state/icore` (`%LOCALAPPDATA%\icore`).
 
-`HTTPS_PROXY` and `NO_PROXY` are honoured. TLS verification can't be turned off.
+`HTTPS_PROXY` and `NO_PROXY` are honoured, and `--ca-cert` applies, for every connection icore makes: API calls, sign-in, release checks and upgrades. TLS verification can't be turned off.
+
+### Privacy and telemetry
+
+icore sends no telemetry: no usage data, no crash reports, no identifiers. It connects only to:
+
+| Destination | When |
+|---|---|
+| Your iCORE app | Every command that reads or writes iCORE |
+| Your Databricks workspace | Sign-in and token refresh |
+| GitHub Releases (`github.com` and its download host) | The once-a-day release check (terminal only, never in CI), `icore doctor`, `icore upgrade` |
+| The Sigstore trust root (`tuf-repo-cdn.sigstore.dev`) | `icore upgrade`, to verify the release signature |
+
+`ICORE_TELEMETRY=0` turns off every call icore makes on its own (the release check and the one in `icore doctor`). A command you run still makes the calls its job needs.
 
 ## Troubleshooting
 
@@ -256,7 +269,7 @@ Run `icore doctor` first. It checks the configuration, the workspace (reachabili
 | `TLS certificate verification failed` | You're behind a TLS-inspecting proxy. Pass `--ca-cert` or set `ICORE_CA_CERT`. |
 | `clock is off` | Sync your system clock. Tokens are rejected outside a few minutes. |
 
-`--debug` logs every request and response to stderr (method, URL, status, timing, request id). It never logs headers or tokens.
+`--debug` logs every request and response to stderr: method, URL, status, timing and request id, plus headers and the shape of each body. Credential headers, tokens and secrets are redacted, and personal data is masked (see Common flags).
 
 ## Upgrade, check the version, uninstall
 
@@ -269,7 +282,7 @@ icore uninstall        # removes the binary, stored credentials, config and stat
 
 Homebrew installs upgrade with `brew upgrade --cask icore` and uninstall with `brew uninstall --cask icore`.
 
-icore checks for a new release at most once a day and prints a one-line notice on stderr. It never checks in CI (`CI`, `GITHUB_ACTIONS` and similar variables) or when stderr is not a terminal. To turn it off, set `ICORE_NO_UPDATE_NOTIFIER=1`.
+icore checks for a new release at most once a day and prints a one-line notice on stderr. It never checks in CI (`CI`, `GITHUB_ACTIONS` and similar variables) or when stderr is not a terminal. `icore doctor` also checks, unless you turn checks off. To turn them off, set `ICORE_NO_UPDATE_NOTIFIER=1` or `ICORE_TELEMETRY=0`, or run `icore config set update_check false`.
 
 ## Exit codes
 

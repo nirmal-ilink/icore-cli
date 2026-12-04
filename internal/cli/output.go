@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -30,12 +31,12 @@ func (a *App) machine() bool { return a.outputFormat() != "table" }
 func (a *App) print(v any, human func(io.Writer)) error {
 	switch a.outputFormat() {
 	case "json":
-		enc := json.NewEncoder(a.Stdout)
+		enc := json.NewEncoder(c1Escaper{a.Stdout})
 		enc.SetIndent("", "  ")
 		enc.SetEscapeHTML(false)
 		return enc.Encode(v)
 	case "jsonl":
-		enc := json.NewEncoder(a.Stdout)
+		enc := json.NewEncoder(c1Escaper{a.Stdout})
 		enc.SetEscapeHTML(false)
 		rv := reflect.ValueOf(v)
 		if rv.Kind() == reflect.Slice {
@@ -70,4 +71,36 @@ func (a *App) print(v any, human func(io.Writer)) error {
 		human(a.Stdout)
 		return nil
 	}
+}
+
+// c1Escaper rewrites C1 control characters (U+0080-U+009F, such as the 8-bit CSI
+// U+009B) as JSON \u escapes. encoding/json leaves them raw, and some terminals obey
+// them. Each Write from json.Encoder is one whole document, so runes are never split.
+type c1Escaper struct{ w io.Writer }
+
+func (e c1Escaper) Write(p []byte) (int, error) {
+	if !hasC1(p) {
+		return e.w.Write(p)
+	}
+	var b bytes.Buffer
+	for _, r := range string(p) {
+		if r >= 0x80 && r <= 0x9f {
+			fmt.Fprintf(&b, `\u%04x`, r)
+			continue
+		}
+		b.WriteRune(r)
+	}
+	if _, err := e.w.Write(b.Bytes()); err != nil {
+		return 0, err
+	}
+	return len(p), nil
+}
+
+func hasC1(p []byte) bool {
+	for _, r := range string(p) {
+		if r >= 0x80 && r <= 0x9f {
+			return true
+		}
+	}
+	return false
 }

@@ -148,8 +148,9 @@ icore mcp serve --http 127.0.0.1:8765
 
 The server listens on loopback only. It refuses `0.0.0.0` and any other
 non-loopback address. Every request must send `Authorization: Bearer <token>`.
-The token is `ICORE_MCP_TOKEN` (at least 32 characters) or a random one printed
-to stderr at start. Requests with an `Origin` header, which means browsers, get
+The token is `ICORE_MCP_TOKEN` (at least 32 characters) or a random one written
+to an owner-only file in the state folder (stderr names the file; it is removed
+when the server stops). Requests with an `Origin` header, which means browsers, get
 403. The SDK's DNS-rebinding check, a 1 MiB request limit and a 30-minute idle
 session timeout also apply.
 
