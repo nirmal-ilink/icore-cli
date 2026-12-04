@@ -55,8 +55,11 @@ icore tells you the right command.`,
 			} else if target, err = release.NormalizeVersion(target); err != nil {
 				return Usagef("--version: %v", err)
 			}
-			res := upgradeResult{From: buildinfo.Version, To: target, Path: exe, DryRun: dryRun}
-			current, _ := release.NormalizeVersion(buildinfo.Version)
+			current, err := release.NormalizeVersion(buildinfo.Version)
+			if err != nil {
+				current = buildinfo.Version // "dev"
+			}
+			res := upgradeResult{From: current, To: target, Path: exe, DryRun: dryRun}
 			if current == target && !force {
 				res.Unchanged = "already on this version"
 				return printUpgrade(app, res)
