@@ -53,7 +53,11 @@ jobs:
       BASE: ${{ needs.resolve.outputs.script_base }}
     steps:
       - name: Install with install.sh (pinned)
-        run: curl -fsSL "$BASE/install.sh" | sh -s -- --version "$V"
+        shell: bash
+        run: |
+          set -o pipefail
+          curl -fsSL "$BASE/install.sh" | sh -s -- --version "$V"
+          test -x "$HOME/.local/bin/icore"
       - name: Run it
         run: |
           export PATH="$HOME/.local/bin:$PATH"
@@ -62,7 +66,21 @@ jobs:
           [ "v$got" = "$V" ] || { echo "installed $got, expected $V"; exit 1; }
           icore upgrade --dry-run --json
       - name: Install latest (unpinned) over it
-        run: curl -fsSL "$BASE/install.sh" | sh
+        shell: bash
+        run: |
+          set -o pipefail
+          curl -fsSL "$BASE/install.sh" | sh
+      - name: Self-upgrade from v0.0.1 to the latest release
+        if: env.V != 'v0.0.1'
+        shell: bash
+        run: |
+          set -o pipefail
+          d="$RUNNER_TEMP/old"
+          curl -fsSL "$BASE/install.sh" | ICORE_INSTALL_DIR="$d" sh -s -- --version v0.0.1
+          "$d/icore" upgrade
+          latest="$(curl -fsSIL -o /dev/null -w '%{url_effective}' https://github.com/${{ github.repository }}/releases/latest)"
+          got="v$("$d/icore" version --json | python3 -c 'import sys,json;print(json.load(sys.stdin)["version"])')"
+          [ "$got" = "${latest##*/}" ] || { echo "upgraded to $got, latest is ${latest##*/}"; exit 1; }
       - name: Tampered download is refused
         run: |
           mkdir -p mirror/download/"$V"
@@ -108,6 +126,17 @@ jobs:
           $got = (icore version --json | ConvertFrom-Json).version
           if ("v$got" -ne $env:V) { throw "installed $got, expected $env:V" }
           icore upgrade --dry-run --json
+      - name: Self-upgrade from v0.0.1 to the latest release
+        if: env.V != 'v0.0.1'
+        shell: pwsh
+        run: |
+          $d = Join-Path $env:RUNNER_TEMP 'old'
+          & ([scriptblock]::Create((irm "$env:BASE/install.ps1"))) -Version v0.0.1 -InstallDir $d -NoModifyPath
+          & "$d\icore.exe" upgrade
+          if ($LASTEXITCODE -ne 0) { throw "upgrade failed" }
+          $got = (& "$d\icore.exe" version --json | ConvertFrom-Json).version
+          if ("v$got" -eq 'v0.0.1') { throw "still on v0.0.1 after upgrade" }
+          "upgraded to v$got"
       - name: Uninstall
         shell: pwsh
         run: |

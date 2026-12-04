@@ -5,6 +5,11 @@ While the major version is 0, minor releases may change commands and JSON fields
 
 ## Unreleased
 
+## v0.0.2
+
+### Fixed
+- `install.sh` failed on macOS with `ARCH: unbound variable`: the macOS shell treated a non-ASCII character after `$ARCH` as part of the name. Scripts and CLI messages are now plain ASCII.
+
 ## v0.0.1
 
 First release of the installer and self-management commands. It does not talk to iCORE yet.

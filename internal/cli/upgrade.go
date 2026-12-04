@@ -69,7 +69,7 @@ icore tells you the right command.`,
 				return printUpgrade(app, res)
 			}
 			if !app.JSON {
-				fmt.Fprintf(app.Stderr, "Downloading icore %s…\n", target)
+				fmt.Fprintf(app.Stderr, "Downloading icore %s...\n", target)
 			}
 			archive, asset, err := client.Download(cmd.Context(), target, runtime.GOOS, runtime.GOARCH)
 			res.Asset = asset
@@ -104,9 +104,9 @@ func printUpgrade(app *App, r upgradeResult) error {
 	case r.Unchanged != "":
 		fmt.Fprintf(app.Stdout, "icore %s is already installed at %s\n", r.To, r.Path)
 	case r.DryRun:
-		fmt.Fprintf(app.Stdout, "Would upgrade %s → %s using %s (dry run, nothing changed)\n", r.From, r.To, r.Asset)
+		fmt.Fprintf(app.Stdout, "Would upgrade %s -> %s using %s (dry run, nothing changed)\n", r.From, r.To, r.Asset)
 	default:
-		fmt.Fprintf(app.Stdout, "Upgraded icore %s → %s (checksum verified) at %s\n", r.From, r.To, r.Path)
+		fmt.Fprintf(app.Stdout, "Upgraded icore %s -> %s (checksum verified) at %s\n", r.From, r.To, r.Path)
 	}
 	return nil
 }

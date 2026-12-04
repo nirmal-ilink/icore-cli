@@ -81,7 +81,7 @@ ASSET="icore_${NUM}_${OS}_${ARCH}.tar.gz"
 # --- download and verify ---------------------------------------------------
 TMP="$(mktemp -d 2>/dev/null || mktemp -d -t icore)"
 trap 'rm -rf "$TMP"' EXIT INT TERM
-say "Downloading icore $VERSION for $OS/$ARCH…"
+say "Downloading icore $VERSION for ${OS}/${ARCH}..."
 fetch "$BASE/download/$VERSION/checksums.txt" "$TMP/checksums.txt" || fail "could not download checksums.txt for $VERSION (does that release exist?)"
 fetch "$BASE/download/$VERSION/$ASSET" "$TMP/$ASSET" || fail "could not download $ASSET"
 

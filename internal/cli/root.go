@@ -120,7 +120,7 @@ func Execute(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 	}
 	if latest := notifier.Result(); latest != "" && !app.JSON {
 		exe, _ := release.Executable()
-		fmt.Fprintf(stderr, "\nA new release of icore is available: %s → %s\nTo upgrade, run: %s\n",
+		fmt.Fprintf(stderr, "\nA new release of icore is available: %s -> %s\nTo upgrade, run: %s\n",
 			buildinfo.Version, latest, release.UpgradeHint(release.DetectInstallMethod(exe)))
 	}
 	return code
