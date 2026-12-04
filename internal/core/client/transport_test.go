@@ -44,9 +44,15 @@ func TestCorporateNetwork(t *testing.T) {
 			http.Error(w, err.Error(), http.StatusBadGateway)
 			return
 		}
-		w.WriteHeader(http.StatusOK)
+		// Take the connection first, then answer the CONNECT on it: a 200 written
+		// through the ResponseWriter before Hijack can be lost.
 		src, _, err := w.(http.Hijacker).Hijack()
 		if err != nil {
+			dst.Close()
+			return
+		}
+		if _, err := io.WriteString(src, "HTTP/1.1 200 Connection Established\r\n\r\n"); err != nil {
+			src.Close()
 			dst.Close()
 			return
 		}
