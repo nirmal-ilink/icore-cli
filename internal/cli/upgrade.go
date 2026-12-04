@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"runtime"
 
@@ -79,6 +80,10 @@ icore tells you the right command.`,
 			}
 			archive, asset, err := client.Download(cmd.Context(), target, runtime.GOOS, runtime.GOARCH)
 			res.Asset = asset
+			if errors.Is(err, release.ErrNotFound) {
+				return &Error{Code: ExitNotFound, Message: fmt.Sprintf("there is no icore release %s for %s/%s", target, runtime.GOOS, runtime.GOARCH),
+					Hint: "nothing was changed; see https://github.com/nirmal-ilink/icore-cli/releases"}
+			}
 			if err != nil {
 				return &Error{Code: ExitError, Message: err.Error(), Hint: "nothing was changed; the current binary is still installed"}
 			}

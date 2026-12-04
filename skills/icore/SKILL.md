@@ -78,6 +78,16 @@ icore pair undo <pair-id> --decision-id <id> --run <run-id> --json
 `rejected`, `merged` and `split` can change which records share a master.
 Get the user's explicit agreement for those.
 
+Useful filters (see each command's `--help` for the rest and for its default
+`--limit`): `--origin real|eval|demo` on runs, connectors and pairs;
+`--sort confidence --order desc` on pairs; `--entity <id>` on runs and pairs.
+To find the newest run of an entity: `icore run list --entity <id> --limit 5 --json`
+(newest first), then `icore review stats --run <run-id> --json` for its queue.
+
+Pair fields: `steward_decision` is the latest human decision ("" = pending
+review); `final_decision` is what the matching engine or AI concluded, which a
+steward decision overrides. `status pending` means no steward decision yet.
+
 Bulk decisions: always preview, show the count, get agreement, then apply:
 
 ```sh

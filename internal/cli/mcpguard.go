@@ -317,3 +317,14 @@ func viaMCP(notes string) string {
 	}
 	return "[via icore mcp] " + notes
 }
+
+// clientCanConfirm reports whether the connected client declared the elicitation
+// capability (a confirmation prompt it can show the user).
+func clientCanConfirm(ctx context.Context) bool {
+	req, _ := ctx.Value(requestKey{}).(*mcp.CallToolRequest)
+	if req == nil || req.Session == nil {
+		return false
+	}
+	ip := req.Session.InitializeParams()
+	return ip != nil && ip.Capabilities != nil && ip.Capabilities.Elicitation != nil
+}

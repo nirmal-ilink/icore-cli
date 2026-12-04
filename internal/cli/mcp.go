@@ -330,6 +330,9 @@ type mcpWhoami struct {
 	CLIVersion       string   `json:"cli_version"`
 	WriteTools       bool     `json:"write_tools_enabled"`
 	DestructiveTools bool     `json:"destructive_tools_enabled"`
+	// ConfirmPrompt says whether this client can show the user a confirmation prompt
+	// (MCP elicitation), which destructive calls need.
+	ConfirmPrompt bool `json:"client_can_confirm"`
 }
 
 type pairScope struct {
@@ -443,7 +446,8 @@ func buildMCPCatalog(c *mcpCatalog) {
 			}
 			return mcpWhoami{Profile: r.ProfileName, AppURL: r.Profile.AppURL, Email: me.Email, DisplayName: me.DisplayName,
 				Role: me.Role, CanReviewMatches: me.CanReviewMatches, Domains: d, AppVersion: me.AppVersion,
-				CLIVersion: buildinfo.Get().Version, WriteTools: h.opts.allows(tierWrite), DestructiveTools: h.opts.allows(tierDestructive)}, nil
+				CLIVersion: buildinfo.Get().Version, WriteTools: h.opts.allows(tierWrite), DestructiveTools: h.opts.allows(tierDestructive),
+				ConfirmPrompt: clientCanConfirm(ctx)}, nil
 		})
 
 	type listConnectors struct {
@@ -1038,7 +1042,36 @@ func buildMCPCatalog(c *mcpCatalog) {
 func newMCPServer(app *App, opts mcpOptions, log io.Writer) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "icore", Title: "iCORE", Version: buildinfo.Get().Version},
 		&mcp.ServerOptions{Instructions: mcpInstructions, Capabilities: &mcp.ServerCapabilities{},
-			SupportedProtocolVersions: mcpProtocolVersions})
+			SupportedProtocolVersions: mcpProtocolVersions,
+		})
+	// One line per client, for support: who connected and whether destructive calls
+	// can be confirmed through it.
+	s.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+			res, err := next(ctx, method, req)
+			// After the request is handled the session knows the client: with the
+			// initialize handshake, or from the first request's metadata (2026-07-28+).
+			ss, _ := req.GetSession().(*mcp.ServerSession)
+			var ip *mcp.InitializeParams
+			if ss != nil {
+				ip = ss.InitializeParams()
+			}
+			if ip == nil {
+				return res, err
+			}
+			if _, seen := loggedSessions.LoadOrStore(ss, true); !seen {
+				name, confirm := "unknown client", "no"
+				if ip.ClientInfo != nil {
+					name = auth.Printable(ip.ClientInfo.Name + " " + ip.ClientInfo.Version)
+				}
+				if ip.Capabilities != nil && ip.Capabilities.Elicitation != nil {
+					confirm = "yes"
+				}
+				fmt.Fprintf(log, "icore mcp: %s connected (protocol %s; confirmation prompt: %s)\n", name, auth.Printable(ip.ProtocolVersion), confirm)
+			}
+			return res, err
+		}
+	})
 	h := &mcpHost{app: app, opts: opts, log: log}
 	h.writes.limit = opts.writeLimit
 	buildMCPCatalog(&mcpCatalog{s: s, h: h})
@@ -1079,3 +1112,6 @@ func lower(ss []string) []string {
 	}
 	return out
 }
+
+// loggedSessions remembers the sessions already named in the log.
+var loggedSessions sync.Map

@@ -918,3 +918,42 @@ func TestMCPScopedServerHidesOtherDomains(t *testing.T) {
 		t.Errorf("healthcare listed on a banking server: %v", d)
 	}
 }
+
+func TestMCPWhoamiReportsConfirmPrompt(t *testing.T) {
+	srv := mcpFixtureServer(t)
+	setupEnv(t, srv.URL)
+	var asked []string
+	for _, c := range []struct {
+		copts *mcp.ClientOptions
+		want  bool
+	}{{nil, false}, {humanSays(true, &asked), true}} {
+		cs := mcpSessionWith(t, mcpOptions{}, c.copts)
+		res, err := callTool(t, cs, "icore_whoami", nil)
+		if err != nil || res.IsError {
+			t.Fatalf("%v %s", err, resultText(res))
+		}
+		if got := normJSON(t, res.StructuredContent).(map[string]any)["client_can_confirm"]; got != c.want {
+			t.Errorf("client_can_confirm = %v, want %v", got, c.want)
+		}
+	}
+}
+
+func TestMCPLogsClientAndConfirmCapability(t *testing.T) {
+	setupEnv(t, "https://app.invalid")
+	var log strings.Builder
+	app := &App{Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: io.Discard}
+	s := newMCPServer(app, mcpOptions{}, &log)
+	st, ct := mcp.NewInMemoryTransports()
+	if _, err := s.Connect(context.Background(), st, nil); err != nil {
+		t.Fatal(err)
+	}
+	var asked []string
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "probe-client", Version: "9.9"}, humanSays(true, &asked)).Connect(context.Background(), ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = cs.Close()
+	if !strings.Contains(log.String(), "probe-client 9.9 connected") || !strings.Contains(log.String(), "confirmation prompt: yes") {
+		t.Errorf("log: %q", log.String())
+	}
+}

@@ -125,6 +125,10 @@ access token from stdin; it is not refreshed, so it stops working when it expire
 					return &Error{Code: ExitUsage, Message: "that is a Databricks personal access token; Databricks Apps (and so iCORE) accept only OAuth tokens",
 						Hint: "run icore auth login, or pass an OAuth token (e.g. from: databricks auth token --host <workspace>)"}
 				}
+				if parts := strings.Split(tok, "."); len(parts) != 3 || !strings.HasPrefix(tok, "eyJ") || parts[1] == "" {
+					return &Error{Code: ExitUsage, Message: "that is not a Databricks OAuth access token (a JWT: three dot-separated parts starting with eyJ)",
+						Hint: "get one with: databricks auth token --host <workspace>, or run icore auth login"}
+				}
 				cred = &auth.Credential{Kind: auth.KindToken, AccessToken: tok, Expiry: auth.JWTExpiry(tok), Host: host}
 			} else {
 				if noBrowser && !app.IsInteractive() {
@@ -140,8 +144,17 @@ access token from stdin; it is not refreshed, so it stops working when it expire
 				}
 			}
 			cred.AppURL = r.Profile.AppURL
+			prev, _ := store.Get(r.ProfileName)
 			if err := store.Set(r.ProfileName, cred); err != nil {
 				return fmt.Errorf("saving the credential: %w", err)
+			}
+			// A token iCORE refuses is not kept: put back what was there before.
+			undo := func() {
+				if prev != nil {
+					_ = store.Set(r.ProfileName, prev)
+				} else {
+					_ = store.Delete(r.ProfileName)
+				}
 			}
 			if err := app.rememberProfile(host, clientID); err != nil {
 				return err
@@ -155,9 +168,15 @@ access token from stdin; it is not refreshed, so it stops working when it expire
 				a, _, err := app.API(ctx)
 				if err == nil {
 					me, _, err := a.Me(ctx)
-					if err != nil {
+					switch {
+					case err != nil && withToken && asError(err).Code == ExitAuth:
+						undo()
+						e := asError(err)
+						e.Message = "iCORE did not accept this token, so it was not stored: " + e.Message
+						return e
+					case err != nil:
 						res.Warning = "signed in to the workspace, but iCORE did not confirm it: " + asError(err).Error()
-					} else {
+					default:
 						res.Email, res.Role = me.Email, me.Role
 					}
 				}

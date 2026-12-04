@@ -171,6 +171,9 @@ func (c *Client) get(ctx context.Context, url string, limit int64) ([]byte, erro
 		return nil, err
 	}
 	defer res.Body.Close()
+	if res.StatusCode == http.StatusNotFound {
+		return nil, fmt.Errorf("%w: GET %s: %s", ErrNotFound, url, res.Status)
+	}
 	if res.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("GET %s: %s", url, res.Status)
 	}
@@ -306,3 +309,6 @@ func readAllMax(r io.Reader, max int64) ([]byte, error) {
 	}
 	return b, nil
 }
+
+// ErrNotFound means the release or one of its files does not exist.
+var ErrNotFound = errors.New("not found")

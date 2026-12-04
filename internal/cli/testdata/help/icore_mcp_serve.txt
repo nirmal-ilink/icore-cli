@@ -32,6 +32,7 @@ Flags:
       --allow-write[=true|false]         enable write tools (start runs, test connectors, record decisions)
   -h, --help[=true|false]                help for serve
       --http string                      serve streamable HTTP on this loopback address (e.g. 127.0.0.1:8765) instead of stdio
+      --log-file string                  also append the server's log lines (clients, write calls) to this file
       --write-limit int                  at most this many write calls per 10 minutes (default 30)
 
 Global Flags:

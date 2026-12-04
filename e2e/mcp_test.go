@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -57,7 +58,8 @@ func call(t *testing.T, cs *mcp.ClientSession, name string, args map[string]any)
 	if res.IsError {
 		t.Fatalf("%s: tool error: %s", name, text(res))
 	}
-	t.Logf("mcp %s %v -> ok", name, args)
+	b, _ := json.Marshal(res.StructuredContent)
+	t.Logf("mcp %s %v -> ok | %s", name, args, evidence(string(b), ""))
 	return plain(t, res.StructuredContent).(map[string]any)
 }
 
@@ -149,6 +151,10 @@ func TestMCPStdioReadTools(t *testing.T) {
 	call(t, cs, "icore_get_metrics", map[string]any{"metrics": []any{"kpi-records"}})
 	call(t, cs, "icore_list_domains", nil)
 	call(t, cs, "icore_list_entities", map[string]any{"limit": 5})
+	cons := call(t, cs, "icore_list_connectors", map[string]any{"limit": 5})
+	if cons["total"].(float64) < 1 {
+		t.Errorf("connectors: %v", cons)
+	}
 
 	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "icore_get_entity", Arguments: map[string]any{"entity_id": "00000000-0000-0000-0000-000000000000"}})
 	if err != nil || !res.IsError || !strings.Contains(text(res), `"not_found"`) {
@@ -299,5 +305,123 @@ func TestMCPStdioDestructiveNeedsHuman(t *testing.T) {
 	ok(t, &after, "run", "get", id, "--json")
 	if after["status"] != "succeeded" {
 		t.Fatalf("run status is now %v", after["status"])
+	}
+}
+
+// humanAtClient stands in for the person at the MCP client: it records every
+// confirmation prompt and answers yes. Used only for the eval writes the E2E suite
+// is approved to make.
+func mcpClientWithHuman(t *testing.T, prompts *[]string, flags ...string) *mcp.ClientSession {
+	t.Helper()
+	bin := os.Getenv("ICORE_E2E_BIN")
+	cmd := exec.Command(bin, append([]string{"mcp", "serve"}, flags...)...)
+	cmd.Env = append(os.Environ(), "ICORE_NO_UPDATE_NOTIFIER=1")
+	cmd.Stderr = testLogWriter{t}
+	c := mcp.NewClient(&mcp.Implementation{Name: "icore-e2e", Version: "0"}, &mcp.ClientOptions{
+		ElicitationHandler: func(_ context.Context, r *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
+			*prompts = append(*prompts, r.Params.Message)
+			t.Logf("confirmation prompt: %s", r.Params.Message)
+			return &mcp.ElicitResult{Action: "accept", Content: map[string]any{"confirm": true}}, nil
+		}})
+	cs, err := c.Connect(context.Background(), &mcp.CommandTransport{Command: cmd}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cs.Close() })
+	return cs
+}
+
+// TestMCPEveryToolLive calls the tools the other MCP tests do not, so that every one
+// of the 25 tools has run against live iCORE: golden record, verdict, bulk preview,
+// audit search, and (with approval for eval writes) start/cancel run and bulk
+// decision/undo through the human-confirmation path.
+func TestMCPEveryToolLive(t *testing.T) {
+	cs := mcpClient(t)
+	golden := call(t, cs, "icore_list_golden_records", map[string]any{"entity_id": smokeEntity, "limit": 1})
+	if items := golden["items"].([]any); len(items) > 0 {
+		g := items[0].(map[string]any)
+		rec := call(t, cs, "icore_get_golden_record", map[string]any{"entity_id": smokeEntity, "record_id": g["id"]})
+		if rec["id"] != g["id"] {
+			t.Errorf("golden record %v", rec["id"])
+		}
+	}
+	pairs := call(t, cs, "icore_list_pairs", map[string]any{"origin": "eval", "category": "possible", "limit": 1})
+	if items := pairs["items"].([]any); len(items) > 0 {
+		p := items[0].(map[string]any)
+		call(t, cs, "icore_get_pair_verdict", map[string]any{"pair_id": p["id"], "run_id": p["run_id"]})
+		prev := call(t, cs, "icore_preview_bulk_decision", map[string]any{"run_id": p["run_id"], "category": "possible", "status": "pending"})
+		if prev["expected_count"] == nil {
+			t.Errorf("preview: %v", prev)
+		}
+	}
+	audit := call(t, cs, "icore_search_audit", map[string]any{"module": "pipeline", "limit": 3})
+	if audit["items"] == nil {
+		t.Errorf("audit: %v", audit)
+	}
+
+	var prompts []string
+	if enabled("review") {
+		ps := pendingPossible(t, 2)
+		run := ps[0]["run_id"].(string)
+		qis := []any{ps[0]["queue_item_id"], ps[1]["queue_item_id"]}
+		d := mcpClientWithHuman(t, &prompts, "--allow-destructive")
+		prev := call(t, d, "icore_preview_bulk_decision", map[string]any{"run_id": run, "queue_item_ids": qis})
+		if prev["expected_count"] != float64(2) {
+			t.Fatalf("preview: %v", prev)
+		}
+		res := call(t, d, "icore_bulk_decision", map[string]any{"run_id": run, "queue_item_ids": qis, "decision": "deferred",
+			"notes": "icore MCP e2e test; undone immediately", "expected_count": 2, "confirm": true})
+		reqID := res["result"].(map[string]any)["request_id"].(string)
+		undone := false
+		t.Cleanup(func() {
+			if !undone {
+				icore(t, "", "review", "bulk-undo", reqID, "--run", run, "--yes")
+			}
+		})
+		u := call(t, d, "icore_bulk_undo", map[string]any{"request_id": reqID, "run_id": run, "queue_item_ids": qis, "confirm": true})
+		undone = true
+		if u["undone"] != float64(2) {
+			t.Fatalf("bulk undo: %v", u)
+		}
+		for _, p := range ps {
+			var after map[string]any
+			ok(t, &after, "pair", "get", p["id"].(string), "--run", run, "--json")
+			if !strings.Contains(fmt.Sprint(after["decision_history"]), "[via icore mcp]") {
+				t.Errorf("the decision history does not mark the agent's notes: %v", after["decision_history"])
+			}
+		}
+	}
+	if enabled("run") {
+		requireEvalSmoke(t)
+		d := mcpClientWithHuman(t, &prompts, "--allow-destructive")
+		res, err := d.CallTool(context.Background(), &mcp.CallToolParams{Name: "icore_start_run", Arguments: map[string]any{
+			"connector_id": smokeConnector, "entity_id": smokeEntity, "run_name": "icore MCP e2e start+cancel"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.IsError && strings.Contains(text(res), `"conflict"`) {
+			t.Skip("a run is already active on the smoke entity; not interfering with it")
+		}
+		if res.IsError {
+			t.Fatalf("start: %s", text(res))
+		}
+		started := plain(t, res.StructuredContent).(map[string]any)
+		b, _ := json.Marshal(started)
+		t.Logf("mcp icore_start_run map[connector_id:%s entity_id:%s] -> ok | %s", smokeConnector, smokeEntity, evidence(string(b), ""))
+		id := started["run_id"].(string)
+		t.Cleanup(func() { icore(t, "", "run", "cancel", id, "--yes") })
+		c := call(t, d, "icore_cancel_run", map[string]any{"run_id": id, "confirm": true})
+		if c["cancelled"] != true && c["already_finished"] != true {
+			t.Fatalf("cancel: %v", c)
+		}
+		r := icore(t, "", "run", "wait", id, "--timeout", "10m", "--json")
+		var st map[string]any
+		_ = json.Unmarshal([]byte(r.stdout), &st)
+		if st["status"] != "cancelled" {
+			t.Fatalf("after cancel the run is %v", st["status"])
+		}
+	}
+	if enabled("review") && enabled("run") && len(prompts) != 3 {
+		t.Errorf("the user was asked %d times, want 3 (bulk decision, bulk undo, cancel): %q", len(prompts), prompts)
 	}
 }

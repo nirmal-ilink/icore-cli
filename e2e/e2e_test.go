@@ -53,7 +53,7 @@ func icore(t *testing.T, stdin string, args ...string) result {
 	} else if err != nil {
 		t.Fatalf("running icore: %v", err)
 	}
-	t.Logf("$ icore %s  -> exit %d", strings.Join(args, " "), code)
+	t.Logf("$ icore %s  -> exit %d | %s", strings.Join(args, " "), code, evidence(out.String(), errb.String()))
 	return result{code, out.String(), errb.String()}
 }
 
@@ -451,4 +451,30 @@ func TestRunFullSmokeWithWait(t *testing.T) {
 	if len(logs) == 0 {
 		t.Fatal("no logs for a finished run")
 	}
+}
+
+// evidence is a short, redacted excerpt of a command's output for the verification
+// report: the first non-empty line of stdout (or stderr), tokens and secrets removed.
+func evidence(stdout, stderr string) string {
+	text := stdout
+	if strings.TrimSpace(text) == "" {
+		text = stderr
+	}
+	var parts []string
+	for _, l := range strings.Split(text, "\n") {
+		if l = strings.TrimSpace(l); l != "" && l != "{" && l != "[" {
+			parts = append(parts, l)
+		}
+		if len(strings.Join(parts, " ")) > 110 {
+			break
+		}
+	}
+	line := redact.Personal(strings.Join(parts, " "))
+	if strings.Contains(line, "access_token") {
+		line = `"access_token": [REDACTED]`
+	}
+	if len(line) > 120 {
+		line = line[:120] + "..."
+	}
+	return line
 }

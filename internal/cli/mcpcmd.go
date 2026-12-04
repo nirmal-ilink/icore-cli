@@ -59,7 +59,7 @@ func tierFlags(cmd *cobra.Command, o *mcpOptions) {
 
 func newMCPServeCmd(app *App) *cobra.Command {
 	var o mcpOptions
-	var httpAddr string
+	var httpAddr, logFile string
 	cmd := &cobra.Command{
 		Use:   "serve",
 		Short: "Serve MCP on stdio (or local HTTP)",
@@ -95,13 +95,22 @@ and sent with the user agent "icore-cli/<version> (mcp)"; notes are prefixed
 			if o.writeLimit < 1 || o.writeLimit > 1000 {
 				return Usagef("--write-limit must be between 1 and 1000")
 			}
+			logw := io.Writer(app.Stderr)
+			if logFile != "" {
+				f, err := os.OpenFile(logFile, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600) // #nosec G304 -- a path the user chose
+				if err != nil {
+					return &Error{Code: ExitUsage, Message: fmt.Sprintf("--log-file: %v", err)}
+				}
+				defer f.Close()
+				logw = io.MultiWriter(app.Stderr, f)
+			}
 			if httpAddr != "" {
-				return serveMCPHTTP(cmd.Context(), app, o, httpAddr)
+				return serveMCPHTTP(cmd.Context(), app, o, httpAddr, logw)
 			}
 			if app.IsInteractive() {
 				fmt.Fprintln(app.Stderr, "icore mcp serve speaks MCP on stdin/stdout; an MCP client starts it. Press Ctrl-C to stop.")
 			}
-			s := newMCPServer(app, o, app.Stderr)
+			s := newMCPServer(app, o, logw)
 			var t mcp.Transport = &mcp.StdioTransport{}
 			if app.Stdin != os.Stdin || app.Stdout != os.Stdout {
 				t = &mcp.IOTransport{Reader: io.NopCloser(app.Stdin), Writer: nopWriteCloser{app.Stdout}}
@@ -116,6 +125,7 @@ and sent with the user agent "icore-cli/<version> (mcp)"; notes are prefixed
 	tierFlags(cmd, &o)
 	cmd.Flags().StringVar(&httpAddr, "http", "", "serve streamable HTTP on this loopback address (e.g. 127.0.0.1:8765) instead of stdio")
 	cmd.Flags().IntVar(&o.writeLimit, "write-limit", defaultWriteLimit, "at most this many write calls per 10 minutes")
+	cmd.Flags().StringVar(&logFile, "log-file", "", "also append the server's log lines (clients, write calls) to this file")
 	return cmd
 }
 
@@ -175,7 +185,7 @@ func mcpHTTPGuard(token string, next http.Handler) http.Handler {
 	})
 }
 
-func serveMCPHTTP(ctx context.Context, app *App, o mcpOptions, addr string) error {
+func serveMCPHTTP(ctx context.Context, app *App, o mcpOptions, addr string, logw io.Writer) error {
 	addr, err := loopbackAddr(addr)
 	if err != nil {
 		return err
@@ -184,7 +194,7 @@ func serveMCPHTTP(ctx context.Context, app *App, o mcpOptions, addr string) erro
 	if err != nil {
 		return err
 	}
-	s := newMCPServer(app, o, app.Stderr)
+	s := newMCPServer(app, o, logw)
 	h := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s },
 		&mcp.StreamableHTTPOptions{SessionTimeout: 30 * time.Minute, MaxRequestBodyBytes: 1 << 20})
 	ln, err := net.Listen("tcp", addr)

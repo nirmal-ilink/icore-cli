@@ -220,3 +220,47 @@ jobs:
           gh attestation verify "icore_${V#v}_linux_amd64.tar.gz" -R ${{ github.repository }}
           tar -xzf "icore_${V#v}_linux_amd64.tar.gz" icore
           ./icore version
+
+  # A clean runner per OS: install with the published script, then run real commands
+  # against the live iCORE app as the CI service principal (role Developer). The
+  # e2e environment allows only the main branch, so forks never get the secret.
+  live-command:
+    needs: resolve
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    environment: e2e
+    env:
+      V: ${{ needs.resolve.outputs.version }}
+      BASE: ${{ needs.resolve.outputs.script_base }}
+      ICORE_CLIENT_ID: ${{ vars.ICORE_CLIENT_ID }}
+      ICORE_APP_URL: ${{ vars.ICORE_APP_URL }}
+      ICORE_HOST: ${{ vars.ICORE_HOST }}
+    steps:
+      - name: Install with install.sh
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -o pipefail
+          curl -fsSL "$BASE/install.sh" | sh -s -- --version "$V"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Install with install.ps1
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & ([scriptblock]::Create((Invoke-RestMethod "$env:BASE/install.ps1"))) -Version $env:V -NoModifyPath
+          Join-Path $env:LOCALAPPDATA 'Programs\icore' | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      - name: Real commands against iCORE
+        shell: bash
+        env:
+          ICORE_CLIENT_SECRET: ${{ secrets.ICORE_CLIENT_SECRET }}
+        run: |
+          set -eo pipefail
+          py="$(command -v python3 || command -v python)"
+          icore version
+          icore auth status --json | "$py" -c 'import sys,json; d=json.load(sys.stdin); assert d["signed_in"] and d["role"]=="Developer", d; print("signed in as", d["role"])'
+          icore domain list --json | "$py" -c 'import sys,json; d=json.load(sys.stdin); assert isinstance(d, list) and d, d; print(len(d), "domains")'
+          icore run list --origin eval --limit 1 --json | "$py" -c 'import sys,json; d=json.load(sys.stdin); assert isinstance(d, list); print("runs ok")'
+          icore doctor

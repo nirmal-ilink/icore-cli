@@ -319,8 +319,36 @@ func (a *API) ReviewStats(ctx context.Context, f PairFilter) (*ReviewStats, erro
 	if _, err := a.C.Do(ctx, client.Request{Method: http.MethodGet, Path: "/api/review-queue/stats", Query: f.query()}, &body); err != nil {
 		return nil, err
 	}
-	return &ReviewStats{TotalPairs: body.TotalPairs, ReviewedPairs: body.ReviewedPairs, ByCategory: body.ByCategory,
-		ByDecision: body.ByDecision, ByCategoryDecision: body.ByCategoryDecision}, nil
+	nested := map[string]map[string]int64{}
+	for k, v := range body.ByCategoryDecision {
+		nested[snakeKey(k)] = snakeKeys(v)
+	}
+	return &ReviewStats{TotalPairs: body.TotalPairs, ReviewedPairs: body.ReviewedPairs, ByCategory: snakeKeys(body.ByCategory),
+		ByDecision: snakeKeys(body.ByDecision), ByCategoryDecision: nested}, nil
+}
+
+// snakeKeys names categories and decisions the way the CLI's flags do ("noMatch"
+// from iCORE becomes "no_match"), so a value from the output can be passed back.
+func snakeKeys(m map[string]int64) map[string]int64 {
+	out := make(map[string]int64, len(m))
+	for k, v := range m {
+		out[snakeKey(k)] += v
+	}
+	return out
+}
+
+func snakeKey(k string) string {
+	var b strings.Builder
+	for i, r := range k {
+		if r >= 'A' && r <= 'Z' {
+			if i > 0 {
+				b.WriteByte('_')
+			}
+			r += 'a' - 'A'
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
 }
 
 // BulkPreview is the server's dry run of a bulk decision.

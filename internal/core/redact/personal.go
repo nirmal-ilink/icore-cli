@@ -17,7 +17,7 @@ import (
 // maxShapeBody bounds the work for one logged body: larger bodies are only measured.
 const maxShapeBody = 1 << 20
 
-var emailPattern =regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}`)
+var emailPattern = regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}`)
 
 // Personal removes secrets (Text) and email addresses from free text.
 func Personal(s string) string {
