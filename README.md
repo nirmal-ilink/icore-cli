@@ -105,7 +105,10 @@ icore
 ├── review     stats | bulk --decision <d> <filters> | bulk-undo <request-id>
 ├── metrics    [--metric <name>]
 ├── audit      list | export --file <path>
-└── domain     list
+├── domain     list
+├── mcp        serve [--allow-write] [--http] | tools | config <client> | install <client>
+├── skill      install | show
+└── schema     [command...] [--format json|llms|llms-full]
 ```
 
 Every command has `--help` with examples. Use `icore <command> --help`.
@@ -146,6 +149,27 @@ More: `icore help output` (formats and the JSON contract), `icore help exit-code
 - **Confirmation:** `connector delete`, `run cancel`, `review bulk` and `review bulk-undo` ask first. Without a terminal they exit 2 unless you pass `--yes`.
 - **No blind retries:** `run start`, `connector create`, `pair resolve` and `review bulk` are never retried automatically, because iCORE has no idempotency keys. If a connection drops, the error says how to check what happened.
 - **Bulk decisions:** `review bulk` previews, confirms, then applies only if the server count is unchanged. Otherwise it exits 5.
+
+## AI agents
+
+icore has an MCP server, an Agent Skill and a machine-readable command
+reference. All three use your sign-in and iCORE role.
+
+```sh
+icore mcp install claude-code      # or claude-desktop, codex; read-only tools by default
+icore skill install                # SKILL.md for Claude Code and ~/.agents/skills
+icore schema                       # every command, flag and output schema as JSON
+```
+
+The MCP server starts read-only. `--allow-write` adds tools that start runs,
+test connectors and record safe decisions. `--allow-destructive` adds tools
+for bulk decisions, cancelling runs and rejected, merged or split decisions.
+Each of those needs `confirm: true` and then your yes in the client's own
+confirmation prompt; a client that cannot ask you cannot make them. Writes are
+rate-limited, `--domain` is enforced on every object, and connector create and
+delete are never offered. [docs/mcp.md](docs/mcp.md) covers the tools, the per-client
+setup and the loopback HTTP transport. [llms.txt](llms.txt) and
+[llms-full.txt](llms-full.txt) are generated from the command tree.
 
 ## Sign in
 

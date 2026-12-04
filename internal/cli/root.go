@@ -33,6 +33,8 @@ type App struct {
 	G       Globals
 
 	rt rtState
+	// noProjectConfig ignores .icore.toml (set by mcp serve).
+	noProjectConfig bool
 	// interactive overrides terminal detection in tests.
 	interactive *bool
 }
@@ -122,6 +124,9 @@ golden records.`,
 		newMetricsCmd(app),
 		newAuditCmd(app),
 		newDomainCmd(app),
+		newMCPCmd(app),
+		newSkillCmd(app),
+		newSchemaCmd(app),
 	)
 	root.AddCommand(newHelpTopics()...)
 	root.SuggestionsMinimumDistance = 2
@@ -174,7 +179,7 @@ func updateCheckEnabled() bool {
 func skipsNotice(args []string) bool {
 	for _, a := range args {
 		switch a {
-		case "upgrade", "uninstall", "__complete", "completion":
+		case "upgrade", "uninstall", "__complete", "completion", "mcp", "schema":
 			return true
 		}
 	}

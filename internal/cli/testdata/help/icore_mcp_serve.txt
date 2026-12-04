@@ -1,0 +1,48 @@
+Serve MCP. By default it speaks MCP on stdin/stdout, which is how MCP clients
+(Claude Code, Claude Desktop, Cursor, VS Code, Codex) start it; logs go to stderr.
+
+--http serves the streamable HTTP transport on a loopback address only
+(127.0.0.1 or ::1). Every request needs "Authorization: Bearer <token>": the
+token is ICORE_MCP_TOKEN (at least 32 characters) or a random one printed to
+stderr at start. Requests that carry an Origin header (browsers) are refused.
+
+Sign in first (icore auth login); the server uses the selected profile's
+credential and refreshes it as needed. A project's .icore.toml is ignored: pass
+--profile and --domain explicitly.
+
+Guards that do not rely on the agent: destructive calls are confirmed by you in
+the client's confirmation prompt (a client that cannot show one cannot make them);
+write calls are limited to --write-limit per 10 minutes; with --domain, objects
+outside those domains are refused; results are cleaned of invisible characters
+and token-shaped strings and capped at 512 KiB. Write calls are logged to stderr
+and sent with the user agent "icore-cli/<version> (mcp)"; notes are prefixed
+"[via icore mcp]".
+
+Usage:
+  icore mcp serve [flags]
+
+Examples:
+  icore mcp serve
+  icore mcp serve --allow-write --profile prod
+  icore mcp serve --http 127.0.0.1:8765
+
+Flags:
+      --allow-destructive[=true|false]   also enable destructive tools (bulk decisions, cancel, reject/merge/split); implies --allow-write
+      --allow-write[=true|false]         enable write tools (start runs, test connectors, record decisions)
+  -h, --help[=true|false]                help for serve
+      --http string                      serve streamable HTTP on this loopback address (e.g. 127.0.0.1:8765) instead of stdio
+      --write-limit int                  at most this many write calls per 10 minutes (default 30)
+
+Global Flags:
+      --app-url string          iCORE app URL (env ICORE_APP_URL)
+      --ca-cert string          PEM file with extra CA certificates (env ICORE_CA_CERT)
+      --debug[=true|false]      like --verbose, plus headers and bodies (secrets and tokens redacted, bodies truncated)
+      --domain strings          limit to these domains (repeatable; env ICORE_DOMAINS)
+      --host string             Databricks workspace URL for sign-in (env ICORE_HOST)
+      --json[=true|false]       print machine-readable JSON (also for errors)
+      --no-color[=true|false]   no colour (also NO_COLOR=1 or TERM=dumb; colour is only used on terminals)
+  -o, --output string           output format: table, json, yaml or jsonl (env ICORE_OUTPUT)
+  -p, --profile string          profile to use (env ICORE_PROFILE)
+  -q, --quiet[=true|false]      print only ids, one per line (lists), and no hints
+  -v, --verbose[=true|false]    log one line per request to stderr (method, URL, status, time, request id)
+  -y, --yes[=true|false]        do not ask for confirmation

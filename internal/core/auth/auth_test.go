@@ -337,3 +337,20 @@ func TestPrintableDropsInvisibleFormatCharacters(t *testing.T) {
 		t.Fatalf("Printable(%q) = %q", in, got)
 	}
 }
+
+func TestStillStoredNoticesSignOut(t *testing.T) {
+	store := &fileStore{path: filepath.Join(t.TempDir(), "c.json")}
+	store.Set("p", &Credential{Kind: KindOAuth, AccessToken: "stored", Host: "https://h"})
+	s, err := Resolve("p", "", Env{}, store, http.DefaultClient)
+	if err != nil || s.StillStored() != nil {
+		t.Fatalf("signed in: %v %v", err, s.StillStored())
+	}
+	store.Delete("p")
+	if s.StillStored() == nil {
+		t.Error("a deleted sign-in still counts")
+	}
+	env, _ := Resolve("p", "", Env{Token: "envtok"}, store, http.DefaultClient)
+	if env.StillStored() != nil {
+		t.Error("an environment token has nothing stored to lose")
+	}
+}

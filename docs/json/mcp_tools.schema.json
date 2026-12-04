@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "items": {
+    "additionalProperties": false,
+    "properties": {
+      "description": {
+        "type": "string"
+      },
+      "enabled": {
+        "type": "boolean"
+      },
+      "input_schema": {
+        "additionalProperties": {
+          "description": "any JSON value"
+        },
+        "type": "object"
+      },
+      "name": {
+        "type": "string"
+      },
+      "output_schema": {
+        "additionalProperties": {
+          "description": "any JSON value"
+        },
+        "type": "object"
+      },
+      "tier": {
+        "type": "string"
+      },
+      "title": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "description",
+      "enabled",
+      "input_schema",
+      "name",
+      "output_schema",
+      "tier",
+      "title"
+    ],
+    "type": "object"
+  },
+  "title": "icore mcp tools",
+  "type": "array"
+}

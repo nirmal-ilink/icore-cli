@@ -200,3 +200,15 @@ func (s *Source) Refreshable() bool {
 	defer s.mu.Unlock()
 	return s.Method == MethodM2M || (s.cred != nil && s.cred.Kind == KindOAuth && s.cred.RefreshToken != "")
 }
+
+// StillStored reports an error when a stored credential has been removed since the
+// Source was built (icore auth logout in another process). Other methods always pass.
+func (s *Source) StillStored() error {
+	if s.Method != MethodStored || s.store == nil {
+		return nil
+	}
+	if _, err := s.store.Get(s.Profile); err != nil {
+		return fmt.Errorf("the sign-in for profile %q is no longer stored: %w", s.Profile, err)
+	}
+	return nil
+}

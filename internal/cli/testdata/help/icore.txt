@@ -24,10 +24,13 @@ Available Commands:
   golden      Read golden records
   help        Help about any command
   init        Set up icore: app URL, sign-in and defaults
+  mcp         Run icore as an MCP server for AI agents
   metrics     Show iCORE's dashboard metrics
   pair        Review match pairs
   review      Review queue statistics and bulk decisions
   run         Start and follow pipeline runs
+  schema      Describe every command, flag and output as JSON
+  skill       Install the icore Agent Skill for AI coding agents
   uninstall   Remove icore, its credentials, configuration and saved state
   upgrade     Upgrade icore to the latest release
   version     Print the icore version

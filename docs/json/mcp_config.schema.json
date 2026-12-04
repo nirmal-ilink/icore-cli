@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "client": {
+      "type": "string"
+    },
+    "command": {
+      "type": "string"
+    },
+    "docs": {
+      "type": "string"
+    },
+    "file": {
+      "type": "string"
+    },
+    "snippet": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "client",
+    "docs",
+    "snippet"
+  ],
+  "title": "icore mcp config",
+  "type": "object"
+}

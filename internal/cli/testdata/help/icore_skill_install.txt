@@ -1,0 +1,35 @@
+Copy the icore SKILL.md into the personal skill folder of each agent found:
+
+  claude   ~/.claude/skills/icore/SKILL.md   (when ~/.claude exists)
+  agents   ~/.agents/skills/icore/SKILL.md   (when ~/.codex or ~/.agents exists;
+           read by Codex and other agents that follow agentskills.io)
+
+--target picks folders explicitly. A SKILL.md that icore did not write is
+replaced only with --force. Run it again after icore upgrade to refresh the skill.
+
+Usage:
+  icore skill install [flags]
+
+Examples:
+  icore skill install
+  icore skill install --target claude --dry-run
+
+Flags:
+      --dry-run[=true|false]   show what would be written
+      --force[=true|false]     replace a SKILL.md that icore did not write
+  -h, --help[=true|false]      help for install
+      --target strings         where to install: claude, agents (default: every agent found)
+
+Global Flags:
+      --app-url string          iCORE app URL (env ICORE_APP_URL)
+      --ca-cert string          PEM file with extra CA certificates (env ICORE_CA_CERT)
+      --debug[=true|false]      like --verbose, plus headers and bodies (secrets and tokens redacted, bodies truncated)
+      --domain strings          limit to these domains (repeatable; env ICORE_DOMAINS)
+      --host string             Databricks workspace URL for sign-in (env ICORE_HOST)
+      --json[=true|false]       print machine-readable JSON (also for errors)
+      --no-color[=true|false]   no colour (also NO_COLOR=1 or TERM=dumb; colour is only used on terminals)
+  -o, --output string           output format: table, json, yaml or jsonl (env ICORE_OUTPUT)
+  -p, --profile string          profile to use (env ICORE_PROFILE)
+  -q, --quiet[=true|false]      print only ids, one per line (lists), and no hints
+  -v, --verbose[=true|false]    log one line per request to stderr (method, URL, status, time, request id)
+  -y, --yes[=true|false]        do not ask for confirmation

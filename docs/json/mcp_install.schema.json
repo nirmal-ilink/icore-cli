@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "args": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "backup": {
+      "type": "string"
+    },
+    "changed": {
+      "type": "boolean"
+    },
+    "client": {
+      "type": "string"
+    },
+    "command": {
+      "type": "string"
+    },
+    "dry_run": {
+      "type": "boolean"
+    },
+    "file": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "args",
+    "changed",
+    "client",
+    "command",
+    "dry_run",
+    "name"
+  ],
+  "title": "icore mcp install",
+  "type": "object"
+}

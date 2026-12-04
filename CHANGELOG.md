@@ -5,6 +5,16 @@ While the major version is 0, minor releases may change commands and JSON fields
 
 ## Unreleased
 
+## v0.4.0
+
+AI agents.
+
+### Added
+- `icore mcp serve`: an MCP server on stdio, or on streamable HTTP over loopback only with a bearer token (`--http 127.0.0.1:<port>`). It has 25 curated tools with strict input schemas and the same output schemas as `--json`. Read-only by default; `--allow-write` and `--allow-destructive` add tiers. Destructive calls need `confirm: true` and the user's yes in the client's confirmation prompt (elicitation). Writes are limited per 10 minutes (`--write-limit`). `--domain` is enforced on id-addressed calls, a project's `.icore.toml` is ignored, and results are cleaned of invisible characters and token-shaped strings and capped at 512 KiB.
+- `icore mcp tools`, `icore mcp config <client>` (copy-paste snippets) and `icore mcp install claude-code|claude-desktop|codex`. Install keeps your other servers, backs files up first, and replaces an existing entry only with `--force`.
+- An Agent Skill (`skills/icore/SKILL.md`, agentskills.io format), with `icore skill install` and `icore skill show`.
+- `icore schema`: every command, flag, example, exit code, environment variable, output schema and MCP tool as JSON. `--format llms|llms-full` renders `llms.txt` and `llms-full.txt`, which ship in each release archive.
+
 ## v0.3.0
 
 Output, errors and the JSON contract.

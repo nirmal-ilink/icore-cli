@@ -89,6 +89,17 @@ var outputContract = map[string]any{
 	"icore audit list":       []api.AuditEvent{},
 	"icore audit export":     auditExport{},
 	"icore domain list":      []api.Domain{},
+	"icore mcp tools":        []mcpToolInfo{},
+	"icore mcp config":       mcpClientConfig{},
+	"icore mcp install":      mcpInstallResult{},
+	"icore skill install":    skillInstallResult{},
+	"icore skill show":       skillShowResult{},
+	"icore schema":           cliSchema{},
 	"(error)":                jsonError{},
 	"(dry run)":              dryRun{},
+}
+
+// noJSONOutput lists the commands that have no --json result, and why.
+var noJSONOutput = map[string]string{
+	"icore mcp serve": "stdout carries the MCP protocol (JSON-RPC), not a result",
 }

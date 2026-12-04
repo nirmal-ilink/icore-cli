@@ -37,6 +37,9 @@ archives:
       - README.md
       - CHANGELOG.md
       - LICENSE
+      - llms.txt
+      - llms-full.txt
+      - skills/icore/SKILL.md
 
 checksum:
   name_template: checksums.txt

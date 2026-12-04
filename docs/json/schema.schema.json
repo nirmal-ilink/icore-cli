@@ -1,0 +1,265 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "commands": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "examples": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "flags": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "default": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "shorthand": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "usage": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "default",
+                "name",
+                "type",
+                "usage"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "long": {
+            "type": "string"
+          },
+          "output_schema": {
+            "additionalProperties": {
+              "description": "any JSON value"
+            },
+            "type": "object"
+          },
+          "path": {
+            "type": "string"
+          },
+          "runnable": {
+            "type": "boolean"
+          },
+          "short": {
+            "type": "string"
+          },
+          "subcommands": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "usage": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "aliases",
+          "examples",
+          "flags",
+          "long",
+          "output_schema",
+          "path",
+          "runnable",
+          "short",
+          "subcommands",
+          "usage"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "description": {
+      "type": "string"
+    },
+    "environment": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "meaning": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "meaning",
+          "name"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "error_schema": {
+      "additionalProperties": {
+        "description": "any JSON value"
+      },
+      "type": "object"
+    },
+    "exit_codes": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "integer"
+          },
+          "meaning": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "meaning",
+          "name"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "global_flags": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "default": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "shorthand": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "usage": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "default",
+          "name",
+          "type",
+          "usage"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "help_topics": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "short": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "short",
+          "text"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "mcp_tools": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "input_schema": {
+            "additionalProperties": {
+              "description": "any JSON value"
+            },
+            "type": "object"
+          },
+          "name": {
+            "type": "string"
+          },
+          "output_schema": {
+            "additionalProperties": {
+              "description": "any JSON value"
+            },
+            "type": "object"
+          },
+          "tier": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "description",
+          "input_schema",
+          "name",
+          "output_schema",
+          "tier",
+          "title"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "name": {
+      "type": "string"
+    },
+    "schema_version": {
+      "type": "integer"
+    },
+    "version": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "commands",
+    "description",
+    "environment",
+    "error_schema",
+    "exit_codes",
+    "global_flags",
+    "help_topics",
+    "mcp_tools",
+    "name",
+    "schema_version",
+    "version"
+  ],
+  "title": "icore schema",
+  "type": "object"
+}

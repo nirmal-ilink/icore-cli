@@ -47,6 +47,9 @@ func (a *App) Config() (*config.Resolved, *config.File, string, error) {
 		return nil, nil, "", &Error{Code: ExitUsage, Message: err.Error(), Hint: "fix or delete the file, then run icore init"}
 	}
 	wd, _ := os.Getwd()
+	if a.noProjectConfig {
+		wd = "" // a project's .icore.toml must not steer a long-running server
+	}
 	r, err := config.Resolve(config.Inputs{
 		Flags: config.Overrides{
 			Profile: a.G.Profile, AppURL: a.G.AppURL, Host: a.G.Host,

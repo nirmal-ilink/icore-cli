@@ -291,6 +291,11 @@ func csvRows(data []byte) (int, error) {
 // writeFileAtomic writes via a temp file in the same folder and a rename, owner-only,
 // and refuses to replace an existing file (or a link) unless force is set.
 func writeFileAtomic(path string, data []byte, force bool) error {
+	return writeFileAtomicMode(path, data, 0o600, force)
+}
+
+// writeFileAtomicMode is writeFileAtomic with the file's permissions given.
+func writeFileAtomicMode(path string, data []byte, mode os.FileMode, force bool) error {
 	if st, err := os.Lstat(path); err == nil {
 		if !force {
 			return Usagef("%s already exists; pass --force to overwrite it", path)
@@ -299,7 +304,7 @@ func writeFileAtomic(path string, data []byte, force bool) error {
 			return Usagef("%s is not a regular file; refusing to overwrite it", path)
 		}
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".icore-export-*")
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".icore-tmp-*")
 	if err != nil {
 		return err
 	}
@@ -309,11 +314,16 @@ func writeFileAtomic(path string, data []byte, force bool) error {
 		_ = os.Remove(name)
 		return err
 	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(name)
+		return err
+	}
 	if err := tmp.Close(); err != nil {
 		_ = os.Remove(name)
 		return err
 	}
-	if err := os.Chmod(name, 0o600); err != nil {
+	if err := os.Chmod(name, mode); err != nil {
 		_ = os.Remove(name)
 		return err
 	}

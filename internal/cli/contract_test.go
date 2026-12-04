@@ -20,7 +20,7 @@ func TestEveryCommandHasAnOutputContract(t *testing.T) {
 	root := NewRootCmd(&App{Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: io.Discard})
 	walk(root, func(c *cobra.Command) {
 		p := c.CommandPath()
-		if !c.Runnable() || c.Name() == "help" || strings.HasPrefix(p, "icore completion") {
+		if !c.Runnable() || c.Name() == "help" || strings.HasPrefix(p, "icore completion") || noJSONOutput[p] != "" {
 			return
 		}
 		if _, ok := outputContract[p]; !ok {
@@ -35,11 +35,6 @@ func TestEveryCommandHasAnOutputContract(t *testing.T) {
 			t.Errorf("outputContract lists %q, which is not a command", p)
 		}
 	}
-}
-
-func schemaFileName(cmd string) string {
-	r := strings.NewReplacer("icore ", "", " ", "_", "(", "", ")", "")
-	return r.Replace(cmd) + ".schema.json"
 }
 
 // TestJSONSchemasUpToDate keeps docs/json in step with the Go output types.
@@ -57,7 +52,7 @@ func TestJSONSchemasUpToDate(t *testing.T) {
 		s["title"] = cmd
 		b, _ := json.MarshalIndent(s, "", "  ")
 		b = append(b, '\n')
-		file := schemaFileName(cmd)
+		file := schemaDocName(cmd)
 		index[cmd] = file
 		checkGolden(t, filepath.Join(dir, file), b)
 	}

@@ -165,14 +165,6 @@ func TestListFlagValidation(t *testing.T) {
 }
 
 // walk visits every command in the tree.
-func walk(c *cobra.Command, f func(*cobra.Command)) {
-	f(c)
-	for _, s := range c.Commands() {
-		if !s.Hidden {
-			walk(s, f)
-		}
-	}
-}
 
 func TestEveryCommandHasHelpAndExamples(t *testing.T) {
 	root := NewRootCmd(&App{Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: io.Discard})

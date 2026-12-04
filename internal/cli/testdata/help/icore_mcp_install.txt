@@ -1,0 +1,39 @@
+Add icore's MCP server to an MCP client, for your user account:
+
+  claude-code     runs: claude mcp add --scope user --transport stdio icore -- icore mcp serve
+  claude-desktop  adds mcpServers.icore to claude_desktop_config.json
+  codex           adds [mcp_servers.icore] to ~/.codex/config.toml
+
+The other servers in a configuration file are kept as they are; the file is
+backed up first (<file>.bak-<time>). An existing "icore" entry that differs is
+replaced only with --force. Restart the client afterwards. For Cursor and VS Code
+print the snippet with icore mcp config <client>.
+
+Usage:
+  icore mcp install <client> [flags]
+
+Examples:
+  icore mcp install claude-code
+  icore mcp install claude-desktop --allow-write --dry-run
+
+Flags:
+      --allow-destructive[=true|false]   also enable destructive tools (bulk decisions, cancel, reject/merge/split); implies --allow-write
+      --allow-write[=true|false]         enable write tools (start runs, test connectors, record decisions)
+      --dry-run[=true|false]             show what would change without changing it
+      --force[=true|false]               replace an existing entry with the same name
+  -h, --help[=true|false]                help for install
+      --name string                      the server name in the client's configuration (default "icore")
+
+Global Flags:
+      --app-url string          iCORE app URL (env ICORE_APP_URL)
+      --ca-cert string          PEM file with extra CA certificates (env ICORE_CA_CERT)
+      --debug[=true|false]      like --verbose, plus headers and bodies (secrets and tokens redacted, bodies truncated)
+      --domain strings          limit to these domains (repeatable; env ICORE_DOMAINS)
+      --host string             Databricks workspace URL for sign-in (env ICORE_HOST)
+      --json[=true|false]       print machine-readable JSON (also for errors)
+      --no-color[=true|false]   no colour (also NO_COLOR=1 or TERM=dumb; colour is only used on terminals)
+  -o, --output string           output format: table, json, yaml or jsonl (env ICORE_OUTPUT)
+  -p, --profile string          profile to use (env ICORE_PROFILE)
+  -q, --quiet[=true|false]      print only ids, one per line (lists), and no hints
+  -v, --verbose[=true|false]    log one line per request to stderr (method, URL, status, time, request id)
+  -y, --yes[=true|false]        do not ask for confirmation
