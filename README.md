@@ -2,7 +2,15 @@
 
 The command-line tool for **iCORE**, iLink's entity resolution platform.
 
-> **Status: v0.0.x, installer only.** These releases install, upgrade and uninstall the tool. Sign-in and the iCORE commands (connectors, pipeline runs, match review, golden records) come in the next releases. See [CHANGELOG.md](CHANGELOG.md).
+> **Status: v0.1.x.** Install, sign-in, profiles and configuration, and `doctor` are done. The iCORE commands (connectors, pipeline runs, match review, golden records) come in the next releases. See [CHANGELOG.md](CHANGELOG.md).
+
+## Quickstart
+
+```sh
+icore init      # app URL, sign-in in your browser, default domains
+icore doctor    # checks config, network, clock, credential and the iCORE API
+icore auth status
+```
 
 ## Install
 
@@ -68,7 +76,9 @@ Every release publishes:
 - an SBOM per archive
 - GitHub build provenance (SLSA)
 
-When `cosign` is on your PATH, the install scripts check the signature too. To check by hand:
+`icore upgrade` always verifies the signature itself. The signer must be this repository's release workflow for a version tag, and the signature must be in the public Rekor transparency log. It refuses an unsigned or tampered release.
+
+The install scripts check the signature too when `cosign` is on your PATH. A missing signature is then an error, not a warning. To check by hand:
 
 ```sh
 cosign verify-blob checksums.txt \
@@ -80,13 +90,100 @@ sha256sum -c checksums.txt --ignore-missing
 gh attestation verify icore_<version>_linux_amd64.tar.gz --repo nirmal-ilink/icore-cli
 ```
 
+## Sign in
+
+iCORE runs as a Databricks App, and it trusts the identity that Databricks puts on each
+request. So `icore` signs you in to the **Databricks workspace** that hosts your iCORE app,
+and sends that token only to the app.
+
+| Situation | How |
+|---|---|
+| Your laptop | `icore auth login`: opens your browser (OAuth with PKCE, no secret involved) |
+| SSH session, container, no browser | `icore auth login --no-browser`: open the printed link on any machine, sign in, then paste back the address your browser ends on |
+| CI and automation | Set `ICORE_CLIENT_ID` and `ICORE_CLIENT_SECRET` for a Databricks **service principal** (see below) |
+| One-off with an existing token | `... \| icore auth login --with-token` (stdin only; not renewed, so it stops at expiry). Personal access tokens (`dapi...`) are refused, because Databricks Apps don't accept them |
+
+```sh
+icore auth status   # who iCORE thinks you are, and your role
+icore auth token    # a current access token for other tools (treat it as a secret)
+icore auth logout   # removes the stored credential from this machine
+```
+
+Tokens are kept in the OS keychain: macOS Keychain, Windows Credential Manager, or Linux Secret Service. Without a keychain (headless Linux), icore warns you and uses `credentials.json` in its state directory. That file is readable only by you: `0600`, and an owner-only ACL on Windows. Access tokens renew automatically. A stored sign-in is tied to the app it was made for.
+
+**Service principal for CI.** The service principal needs:
+- the `workspace-access` entitlement
+- **CAN USE** on the iCORE Databricks App
+- an iCORE role (a `platform_users` row keyed by its application id, which is what Databricks forwards as its email)
+
+```yaml
+# GitHub Actions
+env:
+  ICORE_CLIENT_ID: ${{ vars.ICORE_CLIENT_ID }}
+  ICORE_CLIENT_SECRET: ${{ secrets.ICORE_CLIENT_SECRET }}
+  ICORE_APP_URL: https://icore-<workspace-id>.<n>.azure.databricksapps.com
+  ICORE_HOST: https://adb-<workspace-id>.<n>.azuredatabricks.net
+steps:
+  - run: icore auth status --json
+```
+
+### Where icore sends credentials
+
+These rules always apply, and no setting can relax them:
+- Tokens go only to Databricks Apps hosts (`*.databricksapps.com`). For Azure apps, the app must also belong to the same workspace the token came from.
+- Sign-in, refresh and service-principal secrets go only to Databricks workspace hosts over https. The OAuth endpoints must be on that same host, and redirects are never followed.
+- A project `.icore.toml` (for example, one in a repository you cloned) may only pick one of *your* profiles and set `domains` and `output`. It can't set `app_url`, `host`, `client_id` or `ca_cert`.
+
+## Profiles and configuration
+
+```sh
+icore init --profile staging --app-url https://icore-123.0.azure.databricksapps.com
+icore --profile staging auth status
+icore config list
+icore config set output json
+icore config get app_url --json   # shows the value and where it came from
+```
+
+Precedence, strongest first: **flags > `ICORE_*` environment variables > `.icore.toml` (project) > user config > defaults**.
+
+| Setting | Flag | Environment | Notes |
+|---|---|---|---|
+| profile | `--profile`, `-p` | `ICORE_PROFILE` | default `default`; `config set default_profile` |
+| app_url | `--app-url` | `ICORE_APP_URL` | the iCORE app |
+| host | `--host` | `ICORE_HOST` | the Databricks workspace (found from an Azure app URL automatically) |
+| domains | `--domain` (repeatable) | `ICORE_DOMAINS` | default domain scope |
+| output | `--output`, `-o`, `--json` | `ICORE_OUTPUT` | `table`, `json`, `yaml`, `jsonl` |
+| ca_cert | `--ca-cert` | `ICORE_CA_CERT` | extra CA certificates (corporate TLS inspection) |
+| client_id | `auth login --client-id` | `ICORE_OAUTH_CLIENT_ID` | OAuth client for browser sign-in (default `databricks-cli`) |
+| update_check | | `ICORE_NO_UPDATE_NOTIFIER=1` | `config set update_check false` |
+
+Files:
+- **User config:** `~/.config/icore/config.toml` (`%APPDATA%\icore\config.toml` on Windows). It never holds secrets.
+- **State** (update checks, the fallback credential file, refresh locks): `~/.local/state/icore` (`%LOCALAPPDATA%\icore`).
+
+`HTTPS_PROXY` and `NO_PROXY` are honoured. TLS verification can't be turned off.
+
+## Troubleshooting
+
+Run `icore doctor` first. It checks the configuration, the workspace (reachability and TLS), your clock, the credential and the iCORE API, and prints a fix for each failure.
+
+| Message | Meaning |
+|---|---|
+| `the Databricks Apps proxy did not accept the token` | Not signed in, or the sign-in expired. Run `icore auth login`. A service principal needs `workspace-access` and CAN USE on the app. |
+| `iCORE does not give this identity access` | Databricks accepted you, but you have no active iCORE role. Ask an iCORE Admin. |
+| `the iCORE app is not running` | The Databricks App is stopped or starting. A workspace admin can start it under Compute > Apps. |
+| `TLS certificate verification failed` | You're behind a TLS-inspecting proxy. Pass `--ca-cert` or set `ICORE_CA_CERT`. |
+| `clock is off` | Sync your system clock. Tokens are rejected outside a few minutes. |
+
+`--debug` logs every request and response to stderr (method, URL, status, timing, request id). It never logs headers or tokens.
+
 ## Upgrade, check the version, uninstall
 
 ```sh
 icore version          # or: icore version --json
-icore upgrade          # latest release, checksum verified, replaced in place
-icore upgrade --version v0.0.1
-icore uninstall        # removes the binary, config and state; --keep-config keeps profiles
+icore upgrade          # latest release: Sigstore signature and checksum verified, replaced in place
+icore upgrade --version v0.1.0
+icore uninstall        # removes the binary, stored credentials, config and state; --keep-config keeps profiles
 ```
 
 Homebrew installs upgrade with `brew upgrade --cask icore` and uninstall with `brew uninstall --cask icore`.
@@ -105,6 +202,7 @@ icore checks for a new release at most once a day and prints a one-line notice o
 | 5 | Conflict |
 | 6 | Rate limited or temporarily unavailable; safe to retry |
 | 7 | Network or TLS error |
+| 130 | Interrupted (Ctrl-C) |
 
 With `--json`, errors go to stderr as `{"error": {"code", "exit_code", "message", "hint", "retryable", "request_id"}}`.
 

@@ -5,6 +5,29 @@ While the major version is 0, minor releases may change commands and JSON fields
 
 ## Unreleased
 
+## v0.1.0
+
+Sign-in, profiles, configuration and diagnostics, with a security review of all of it.
+
+### Added
+- `icore init`: guided setup (app URL, workspace, sign-in, default domains). Every prompt also has a flag.
+- `icore auth login`: browser sign-in (OAuth with PKCE), `--no-browser` paste-back for SSH, and `--with-token` from stdin. Plus `auth status`, `auth logout` and `auth token`.
+- Service-principal sign-in for CI through `ICORE_CLIENT_ID` and `ICORE_CLIENT_SECRET`.
+- Tokens stored in the OS keychain, falling back to an owner-only file. Automatic renewal, with a lock so parallel icore processes don't clash.
+- Named profiles; `icore config get/set/list/unset`; settings precedence of flags > env > `.icore.toml` > user config > defaults.
+- `icore doctor`: configuration, workspace and TLS, clock, credential, iCORE API and version checks, each with a fix.
+- Global flags `--profile`, `--app-url`, `--host`, `--output` (table/json/yaml/jsonl), `--ca-cert`, `--domain` and `--debug`.
+- Exit code 130 on Ctrl-C.
+
+### Security
+- `icore upgrade` verifies the release's Sigstore signature in-process before checking the checksum. It is https only and refuses downgrades without `--allow-downgrade`.
+- Tokens are sent only to Databricks Apps of the same workspace. Sign-in goes only to Databricks workspace hosts, OAuth endpoints must be same-origin, and redirects are never followed.
+- A project `.icore.toml` can't change where credentials go (`app_url`, `host`, `client_id`, `ca_cert`).
+- The loopback sign-in listener ignores forged callbacks. Server text has control characters stripped before it reaches your terminal.
+- `uninstall` removes stored credentials and deletes only icore's own files.
+- Install scripts: https only, the signature is required when cosign is present, Windows PATH keeps its registry type, and a failed swap rolls back.
+- CI: actions pinned by commit, tools pinned, staticcheck and gosec added, signing isolated from tests, releases need maintainer approval, and `v*` tags are restricted.
+
 ## v0.0.2
 
 ### Fixed
