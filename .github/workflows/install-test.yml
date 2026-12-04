@@ -141,6 +141,28 @@ jobs:
         run: |
           $env:ICORE_VERSION = $env:V
           irm "$env:BASE/install.ps1" | iex
+      # Windows PowerShell 5.1 turns a native program's stderr into error records; cosign and gh
+      # print their results there. These two steps keep the signature and provenance routes honest
+      # on 5.1 (they once aborted the install with "Verified OK" as an error).
+      - name: Windows PowerShell 5.1 verifies provenance with gh
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $d = Join-Path $env:RUNNER_TEMP 'ps51-gh'
+          $out = & ([scriptblock]::Create((irm "$env:BASE/install.ps1"))) -Version $env:V -InstallDir $d -NoModifyPath *>&1 | Out-String
+          $out
+          if ($out -notmatch 'Provenance verified') { throw "the gh provenance check did not run or failed" }
+          & "$d\icore.exe" version
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Windows PowerShell 5.1 verifies the signature with cosign
+        shell: powershell
+        run: |
+          $d = Join-Path $env:RUNNER_TEMP 'ps51-cosign'
+          $out = & ([scriptblock]::Create((irm "$env:BASE/install.ps1"))) -Version $env:V -InstallDir $d -NoModifyPath *>&1 | Out-String
+          $out
+          if ($out -notmatch 'Signature verified') { throw "the cosign signature check did not run or failed" }
+          & "$d\icore.exe" version
       - name: Run it from a new shell (PATH persisted)
         shell: pwsh
         run: |

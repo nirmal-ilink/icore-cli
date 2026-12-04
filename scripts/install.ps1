@@ -21,10 +21,24 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
+# Runs a native program, discards its output and returns its exit code. Windows PowerShell 5.1
+# turns a native program's redirected stderr into error records, which $ErrorActionPreference =
+# 'Stop' makes fatal: cosign and gh print their results on stderr, so the preference is relaxed
+# for the call and the exit code decides.
+function Invoke-Native([scriptblock]$Command) {
+    $saved = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        & $Command 2>&1 | Out-Null
+        return $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $saved
+    }
+}
+
 function Test-GhSignedIn {
     if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { return $false }
-    & gh auth status *> $null
-    return ($LASTEXITCODE -eq 0)
+    return ((Invoke-Native { gh auth status }) -eq 0)
 }
 
 function Fail([string]$msg) { Write-Host "icore install: $msg" -ForegroundColor Red; throw "icore install failed: $msg" }
@@ -82,14 +96,16 @@ try {
     if ((Get-Command cosign -ErrorAction SilentlyContinue) -and $env:ICORE_SKIP_SIGNATURE -ne '1') {
         $bundle = Join-Path $tmp 'checksums.txt.sigstore.json'
         try { Invoke-WebRequest -UseBasicParsing -Uri "$base/download/$Version/checksums.txt.sigstore.json" -OutFile $bundle } catch { Fail 'the release has no signature bundle; nothing was installed' }
-        & cosign verify-blob (Join-Path $tmp 'checksums.txt') --bundle $bundle `
+        $sums = Join-Path $tmp 'checksums.txt'
+        $code = Invoke-Native { cosign verify-blob $sums --bundle $bundle `
             --certificate-identity-regexp "^https://github.com/$repo/\.github/workflows/release\.yml@refs/tags/v" `
-            --certificate-oidc-issuer https://token.actions.githubusercontent.com *> $null
-        if ($LASTEXITCODE -ne 0) { Fail 'signature verification of checksums.txt failed; nothing was installed' }
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com }
+        if ($code -ne 0) { Fail 'signature verification of checksums.txt failed; nothing was installed' }
         Write-Host 'Signature verified (cosign, Sigstore).'
     } elseif ($env:ICORE_SKIP_SIGNATURE -ne '1' -and (Test-GhSignedIn)) {
-        & gh attestation verify (Join-Path $tmp $asset) --repo $repo *> $null
-        if ($LASTEXITCODE -ne 0) { Fail "build provenance verification of $asset failed; nothing was installed" }
+        $archive = Join-Path $tmp $asset
+        $code = Invoke-Native { gh attestation verify $archive --repo $repo }
+        if ($code -ne 0) { Fail "build provenance verification of $asset failed; nothing was installed" }
         Write-Host 'Provenance verified (gh attestation, Sigstore).'
     } else {
         Write-Host 'Note: neither cosign nor a signed-in gh was found, so only the checksum was checked:'
