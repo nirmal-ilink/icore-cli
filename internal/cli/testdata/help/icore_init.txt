@@ -1,0 +1,34 @@
+Walk through first-time setup for a profile: the iCORE app URL, the
+Databricks workspace it runs in, sign-in, and a default domain scope.
+
+Every prompt has a flag, so setup can run with no prompts at all
+(scripts, CI): pass --app-url and the other values, plus --yes to accept
+defaults. Without a terminal, init never prompts.
+
+Usage:
+  icore init [flags]
+
+Examples:
+  icore init
+  icore init --profile staging --app-url https://icore-123.0.azure.databricksapps.com
+  icore init --app-url https://icore-123.0.azure.databricksapps.com --domain healthcare --no-login --yes
+
+Flags:
+      --default[=true|false]      make this the default profile
+  -h, --help[=true|false]         help for init
+      --no-browser[=true|false]   sign in by pasting a URL instead of opening a browser
+      --no-login[=true|false]     save the profile without signing in
+
+Global Flags:
+      --app-url string          iCORE app URL (env ICORE_APP_URL)
+      --ca-cert string          PEM file with extra CA certificates (env ICORE_CA_CERT)
+      --debug[=true|false]      log each HTTP request and response to stderr (secrets removed)
+      --domain strings          limit to these domains (repeatable; env ICORE_DOMAINS)
+      --host string             Databricks workspace URL for sign-in (env ICORE_HOST)
+      --json[=true|false]       print machine-readable JSON (also for errors)
+      --no-color[=true|false]   disable colour (also honours NO_COLOR)
+  -o, --output string           output format: table, json, yaml or jsonl (env ICORE_OUTPUT)
+  -p, --profile string          profile to use (env ICORE_PROFILE)
+  -q, --quiet[=true|false]      print only ids, one per line (lists), and no hints
+  -v, --verbose[=true|false]    log each request on stderr (same as --debug)
+  -y, --yes[=true|false]        do not ask for confirmation

@@ -1,0 +1,43 @@
+List, inspect, create, test and delete the source systems iCORE reads from.
+
+Secrets (passwords, tokens, keys) are stored in Databricks Secrets by iCORE and
+never shown. When you create a connector, icore reads the secret from a prompt,
+stdin or an environment variable, never from a file or a flag value.
+
+Usage:
+  icore connector [command]
+
+Aliases:
+  connector, connectors
+
+Examples:
+  icore connector list
+  icore connector get 7ad82d6f-051e-40ae-9ea0-cc4971e7e3d1
+  icore connector test 7ad82d6f-051e-40ae-9ea0-cc4971e7e3d1
+  icore connector create -f source.yaml --secret-env SQL_PASSWORD
+
+Available Commands:
+  create      Create a connector from a spec file
+  delete      Delete a connector and its stored secret
+  get         Show one connector (never its secret)
+  list        List connectors
+  test        Test a saved connector's connection
+
+Flags:
+  -h, --help[=true|false]   help for connector
+
+Global Flags:
+      --app-url string          iCORE app URL (env ICORE_APP_URL)
+      --ca-cert string          PEM file with extra CA certificates (env ICORE_CA_CERT)
+      --debug[=true|false]      log each HTTP request and response to stderr (secrets removed)
+      --domain strings          limit to these domains (repeatable; env ICORE_DOMAINS)
+      --host string             Databricks workspace URL for sign-in (env ICORE_HOST)
+      --json[=true|false]       print machine-readable JSON (also for errors)
+      --no-color[=true|false]   disable colour (also honours NO_COLOR)
+  -o, --output string           output format: table, json, yaml or jsonl (env ICORE_OUTPUT)
+  -p, --profile string          profile to use (env ICORE_PROFILE)
+  -q, --quiet[=true|false]      print only ids, one per line (lists), and no hints
+  -v, --verbose[=true|false]    log each request on stderr (same as --debug)
+  -y, --yes[=true|false]        do not ask for confirmation
+
+Use "icore connector [command] --help" for more information about a command.

@@ -1,0 +1,50 @@
+Create a connector from a YAML or JSON spec. The spec holds everything except the
+secret; icore asks for the secret (no echo), or reads it from stdin
+(--secret-stdin) or an environment variable (--secret-env NAME).
+
+Spec fields: type, name, domain, description, tags, settings (the type's
+connection fields), tables (schema, table, load_type full|incremental,
+watermark_column). Secret field per type: sqlserver/oracle/sap/postgresql/
+mysql/redshift/snowflake password, databricks token, fabric clientSecret,
+cosmosdb accountKey, bigquery serviceAccountKey.
+
+Example spec (sqlserver):
+  type: sqlserver
+  name: CRM production
+  domain: healthcare
+  settings: {server: crm.example.com, port: 1433, database: crm, user: icore_reader}
+  tables:
+    - {schema: dbo, table: providers, load_type: full}
+
+Requires the Admin or Developer role. Not retried automatically: if the
+connection drops, check with icore connector list before creating again.
+
+Usage:
+  icore connector create -f <spec> [flags]
+
+Examples:
+  icore connector create -f crm.yaml
+  icore connector create -f crm.yaml --secret-env CRM_PASSWORD
+  icore connector create -f crm.yaml --dry-run --json
+  cat crm.json | icore connector create -f - --secret-env CRM_PASSWORD
+
+Flags:
+      --dry-run[=true|false]        validate the spec and show the request without sending it
+  -f, --file string                 spec file (YAML or JSON), or - for stdin
+  -h, --help[=true|false]           help for create
+      --secret-env string           read the secret from this environment variable
+      --secret-stdin[=true|false]   read the secret from stdin
+
+Global Flags:
+      --app-url string          iCORE app URL (env ICORE_APP_URL)
+      --ca-cert string          PEM file with extra CA certificates (env ICORE_CA_CERT)
+      --debug[=true|false]      log each HTTP request and response to stderr (secrets removed)
+      --domain strings          limit to these domains (repeatable; env ICORE_DOMAINS)
+      --host string             Databricks workspace URL for sign-in (env ICORE_HOST)
+      --json[=true|false]       print machine-readable JSON (also for errors)
+      --no-color[=true|false]   disable colour (also honours NO_COLOR)
+  -o, --output string           output format: table, json, yaml or jsonl (env ICORE_OUTPUT)
+  -p, --profile string          profile to use (env ICORE_PROFILE)
+  -q, --quiet[=true|false]      print only ids, one per line (lists), and no hints
+  -v, --verbose[=true|false]    log each request on stderr (same as --debug)
+  -y, --yes[=true|false]        do not ask for confirmation

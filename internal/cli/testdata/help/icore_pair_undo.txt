@@ -1,0 +1,31 @@
+Undo your own latest decision on a pair. iCORE appends a row that restores the
+previous decision; nothing is deleted. Exits 5 when the decision is no longer
+the latest. Requires the Admin or Steward role.
+
+Usage:
+  icore pair undo <pair-id> --decision-id <id> [flags]
+
+Examples:
+  icore pair undo CRM-0061::CRM-0062 --decision-id 4be1... --run 5d5f7bef-...
+  icore pair undo CRM-0061::CRM-0062 --decision-id 4be1... --run 5d5f7bef-... --dry-run
+
+Flags:
+      --decision-id string     the decision to undo (required)
+      --dry-run[=true|false]   show the request without sending it
+  -h, --help[=true|false]      help for undo
+      --queue-item string      the queue item id
+      --run string             the run whose queue holds the pair
+
+Global Flags:
+      --app-url string          iCORE app URL (env ICORE_APP_URL)
+      --ca-cert string          PEM file with extra CA certificates (env ICORE_CA_CERT)
+      --debug[=true|false]      log each HTTP request and response to stderr (secrets removed)
+      --domain strings          limit to these domains (repeatable; env ICORE_DOMAINS)
+      --host string             Databricks workspace URL for sign-in (env ICORE_HOST)
+      --json[=true|false]       print machine-readable JSON (also for errors)
+      --no-color[=true|false]   disable colour (also honours NO_COLOR)
+  -o, --output string           output format: table, json, yaml or jsonl (env ICORE_OUTPUT)
+  -p, --profile string          profile to use (env ICORE_PROFILE)
+  -q, --quiet[=true|false]      print only ids, one per line (lists), and no hints
+  -v, --verbose[=true|false]    log each request on stderr (same as --debug)
+  -y, --yes[=true|false]        do not ask for confirmation

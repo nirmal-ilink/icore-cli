@@ -1,0 +1,36 @@
+Sign in to the Databricks workspace behind your iCORE app and store the
+credential in the OS keychain for the selected profile.
+
+By default this opens your browser. On a machine without one (SSH, containers)
+use --no-browser: open the printed link anywhere, sign in, and paste back the
+address your browser ends on. --with-token reads an existing Databricks OAuth
+access token from stdin; it is not refreshed, so it stops working when it expires.
+
+Usage:
+  icore auth login [flags]
+
+Examples:
+  icore auth login
+  icore auth login --profile staging
+  icore auth login --no-browser
+  databricks auth token --host https://adb-123.0.azuredatabricks.net | jq -r .access_token | icore auth login --with-token
+
+Flags:
+      --client-id string          OAuth client id (default: the profile's client_id, else databricks-cli)
+  -h, --help[=true|false]         help for login
+      --no-browser[=true|false]   print the sign-in URL instead of opening a browser
+      --with-token[=true|false]   read an access token from stdin instead of signing in
+
+Global Flags:
+      --app-url string          iCORE app URL (env ICORE_APP_URL)
+      --ca-cert string          PEM file with extra CA certificates (env ICORE_CA_CERT)
+      --debug[=true|false]      log each HTTP request and response to stderr (secrets removed)
+      --domain strings          limit to these domains (repeatable; env ICORE_DOMAINS)
+      --host string             Databricks workspace URL for sign-in (env ICORE_HOST)
+      --json[=true|false]       print machine-readable JSON (also for errors)
+      --no-color[=true|false]   disable colour (also honours NO_COLOR)
+  -o, --output string           output format: table, json, yaml or jsonl (env ICORE_OUTPUT)
+  -p, --profile string          profile to use (env ICORE_PROFILE)
+  -q, --quiet[=true|false]      print only ids, one per line (lists), and no hints
+  -v, --verbose[=true|false]    log each request on stderr (same as --debug)
+  -y, --yes[=true|false]        do not ask for confirmation

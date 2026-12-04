@@ -1,0 +1,32 @@
+Undo the decisions written by one bulk apply that are still the latest. Pass the
+same scope the apply used (--run, --entity, --connector or --queue-items).
+Requires the Admin or Steward role.
+
+Usage:
+  icore review bulk-undo <request-id> <scope> [flags]
+
+Examples:
+  icore review bulk-undo 0380aff0-... --run 5d5f7bef-...
+  icore review bulk-undo 0380aff0-... --queue-items q1,q2 --yes --json
+
+Flags:
+      --connector string       the connector the apply was scoped to
+      --dry-run[=true|false]   show the request without sending it
+      --entity string          the entity the apply was scoped to
+  -h, --help[=true|false]      help for bulk-undo
+      --queue-items strings    the queue items the apply was scoped to
+      --run string             the run the apply was scoped to
+
+Global Flags:
+      --app-url string          iCORE app URL (env ICORE_APP_URL)
+      --ca-cert string          PEM file with extra CA certificates (env ICORE_CA_CERT)
+      --debug[=true|false]      log each HTTP request and response to stderr (secrets removed)
+      --domain strings          limit to these domains (repeatable; env ICORE_DOMAINS)
+      --host string             Databricks workspace URL for sign-in (env ICORE_HOST)
+      --json[=true|false]       print machine-readable JSON (also for errors)
+      --no-color[=true|false]   disable colour (also honours NO_COLOR)
+  -o, --output string           output format: table, json, yaml or jsonl (env ICORE_OUTPUT)
+  -p, --profile string          profile to use (env ICORE_PROFILE)
+  -q, --quiet[=true|false]      print only ids, one per line (lists), and no hints
+  -v, --verbose[=true|false]    log each request on stderr (same as --debug)
+  -y, --yes[=true|false]        do not ask for confirmation

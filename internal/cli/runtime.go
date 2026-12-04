@@ -131,7 +131,7 @@ func (a *App) API(ctx context.Context) (*api.API, *auth.Source, error) {
 		return nil, nil, fmt.Errorf("saving the credential binding: %w", err)
 	}
 	c := client.New(r.Profile.AppURL, src, hc)
-	if a.G.Debug {
+	if a.G.Debug || a.Verbose {
 		c.Debug = a.Stderr
 	}
 	return &api.API{C: c}, src, nil

@@ -1,0 +1,36 @@
+Golden records are the resolved, best-of-breed records iCORE builds for each master entity.
+
+Usage:
+  icore golden [command]
+
+Aliases:
+  golden, golden-record, golden-records
+
+Examples:
+  icore golden list --entity 92237bcf-...
+  icore golden get <record-id> --entity 92237bcf-...
+  icore golden evidence <record-id> --entity 92237bcf-... --json
+
+Available Commands:
+  evidence    Print a golden record's evidence pack
+  get         Show a golden record with its attributes and history
+  list        List golden records of an entity
+
+Flags:
+  -h, --help[=true|false]   help for golden
+
+Global Flags:
+      --app-url string          iCORE app URL (env ICORE_APP_URL)
+      --ca-cert string          PEM file with extra CA certificates (env ICORE_CA_CERT)
+      --debug[=true|false]      log each HTTP request and response to stderr (secrets removed)
+      --domain strings          limit to these domains (repeatable; env ICORE_DOMAINS)
+      --host string             Databricks workspace URL for sign-in (env ICORE_HOST)
+      --json[=true|false]       print machine-readable JSON (also for errors)
+      --no-color[=true|false]   disable colour (also honours NO_COLOR)
+  -o, --output string           output format: table, json, yaml or jsonl (env ICORE_OUTPUT)
+  -p, --profile string          profile to use (env ICORE_PROFILE)
+  -q, --quiet[=true|false]      print only ids, one per line (lists), and no hints
+  -v, --verbose[=true|false]    log each request on stderr (same as --debug)
+  -y, --yes[=true|false]        do not ask for confirmation
+
+Use "icore golden [command] --help" for more information about a command.

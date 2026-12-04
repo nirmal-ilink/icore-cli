@@ -234,9 +234,13 @@ func (c *Client) once(ctx context.Context, method, u string, payload []byte, req
 		return nil, networkError(err, requestID)
 	}
 	defer res.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(res.Body, 64<<20))
+	data, err := io.ReadAll(io.LimitReader(res.Body, maxBody+1))
 	if err != nil {
 		return nil, networkError(err, requestID)
+	}
+	if len(data) > maxBody {
+		return nil, &Error{Kind: KindServer, Status: res.StatusCode, RequestID: requestID,
+			Message: fmt.Sprintf("the response is larger than %d MiB; narrow the request", maxBody>>20)}
 	}
 	rid := res.Header.Get("X-Request-Id")
 	if rid == "" {
@@ -382,6 +386,9 @@ func parseRetryAfter(v string) time.Duration {
 	}
 	return 0
 }
+
+// maxBody bounds one response; larger ones are an error, never silently cut.
+const maxBody = 64 << 20
 
 // NewRequestID returns a fresh correlation id.
 func NewRequestID() string {

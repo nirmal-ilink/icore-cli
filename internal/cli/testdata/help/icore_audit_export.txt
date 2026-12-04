@@ -1,0 +1,32 @@
+Export audit events as CSV (iCORE's export, up to 50,000 rows) to a file, or to stdout with --file -. An existing file is not overwritten unless you pass --force.
+
+Usage:
+  icore audit export [flags]
+
+Examples:
+  icore audit export --since 2026-11-01 --file audit.csv
+  icore audit export --module users --file - | head
+
+Flags:
+      --file string          where to write the CSV (- for stdout)
+      --force[=true|false]   overwrite the file if it exists
+  -h, --help[=true|false]    help for export
+      --module string        auth, dashboard, connectors, pipeline, match-review, users, steward or system
+      --since string         from this date (YYYY-MM-DD)
+      --status string        success, failure or warning
+      --until string         up to this date (YYYY-MM-DD)
+      --user string          events by users whose email contains this text
+
+Global Flags:
+      --app-url string          iCORE app URL (env ICORE_APP_URL)
+      --ca-cert string          PEM file with extra CA certificates (env ICORE_CA_CERT)
+      --debug[=true|false]      log each HTTP request and response to stderr (secrets removed)
+      --domain strings          limit to these domains (repeatable; env ICORE_DOMAINS)
+      --host string             Databricks workspace URL for sign-in (env ICORE_HOST)
+      --json[=true|false]       print machine-readable JSON (also for errors)
+      --no-color[=true|false]   disable colour (also honours NO_COLOR)
+  -o, --output string           output format: table, json, yaml or jsonl (env ICORE_OUTPUT)
+  -p, --profile string          profile to use (env ICORE_PROFILE)
+  -q, --quiet[=true|false]      print only ids, one per line (lists), and no hints
+  -v, --verbose[=true|false]    log each request on stderr (same as --debug)
+  -y, --yes[=true|false]        do not ask for confirmation

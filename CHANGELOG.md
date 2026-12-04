@@ -5,6 +5,19 @@ While the major version is 0, minor releases may change commands and JSON fields
 
 ## Unreleased
 
+## v0.2.0
+
+The core iCORE workflow.
+
+### Added
+- `connector list/get/create/test/delete`. Specs are YAML or JSON; secrets come only from a prompt, stdin or an environment variable.
+- `run start/list/get/wait/logs/cancel`, with `--wait`, `--timeout` and `logs --follow` (JSON Lines when piped with `-o jsonl`).
+- `entity list/get` and `golden list/get/evidence`.
+- `pair list/get/verdict/resolve/undo` and `review stats/bulk/bulk-undo`. Bulk uses iCORE's server-side preview and its expected-count check.
+- `metrics`, `audit list/export` and `domain list`.
+- Global `-q/--quiet`, `-v/--verbose`, `--limit/--page/--all`; `--dry-run` on every write; typo suggestions; shell completion.
+- Every command's JSON uses a stable `snake_case` contract with ISO-8601 timestamps and numeric durations.
+
 ## v0.1.0
 
 Sign-in, profiles, configuration and diagnostics, with a security review of all of it.

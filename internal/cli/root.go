@@ -28,6 +28,8 @@ type App struct {
 	JSON    bool
 	Yes     bool
 	NoColor bool
+	Quiet   bool
+	Verbose bool
 	G       Globals
 
 	rt rtState
@@ -100,6 +102,8 @@ golden records.`,
 	pf.StringVar(&app.G.CACert, "ca-cert", "", "PEM file with extra CA certificates (env ICORE_CA_CERT)")
 	pf.StringSliceVar(&app.G.Domains, "domain", nil, "limit to these domains (repeatable; env ICORE_DOMAINS)")
 	pf.BoolVar(&app.G.Debug, "debug", false, "log each HTTP request and response to stderr (secrets removed)")
+	pf.BoolVarP(&app.Quiet, "quiet", "q", false, "print only ids, one per line (lists), and no hints")
+	pf.BoolVarP(&app.Verbose, "verbose", "v", false, "log each request on stderr (same as --debug)")
 
 	root.AddCommand(
 		newVersionCmd(app),
@@ -109,7 +113,17 @@ golden records.`,
 		newConfigCmd(app),
 		newInitCmd(app),
 		newDoctorCmd(app),
+		newConnectorCmd(app),
+		newRunCmd(app),
+		newEntityCmd(app),
+		newGoldenCmd(app),
+		newPairCmd(app),
+		newReviewCmd(app),
+		newMetricsCmd(app),
+		newAuditCmd(app),
+		newDomainCmd(app),
 	)
+	root.SuggestionsMinimumDistance = 2
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
 		return &Error{Code: ExitUsage, Message: err.Error()}
 	})

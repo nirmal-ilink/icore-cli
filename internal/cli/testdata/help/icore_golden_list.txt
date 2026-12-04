@@ -1,0 +1,30 @@
+List golden records of a master entity. National identifiers are masked by iCORE.
+
+Usage:
+  icore golden list --entity <entity-id> [flags]
+
+Examples:
+  icore golden list --entity 92237bcf-8fb9-5212-89f5-3badea5cd258
+  icore golden list --entity 92237bcf-... --all -o jsonl > records.jsonl
+
+Flags:
+      --all[=true|false]               return every item (ignores --limit and --page)
+      --entity string                  master entity id (required)
+  -h, --help[=true|false]              help for list
+      --include-retired[=true|false]   include retired records
+      --limit int                      maximum number of items to return (default 25)
+      --page int                       page number (pages are --limit items long) (default 1)
+
+Global Flags:
+      --app-url string          iCORE app URL (env ICORE_APP_URL)
+      --ca-cert string          PEM file with extra CA certificates (env ICORE_CA_CERT)
+      --debug[=true|false]      log each HTTP request and response to stderr (secrets removed)
+      --domain strings          limit to these domains (repeatable; env ICORE_DOMAINS)
+      --host string             Databricks workspace URL for sign-in (env ICORE_HOST)
+      --json[=true|false]       print machine-readable JSON (also for errors)
+      --no-color[=true|false]   disable colour (also honours NO_COLOR)
+  -o, --output string           output format: table, json, yaml or jsonl (env ICORE_OUTPUT)
+  -p, --profile string          profile to use (env ICORE_PROFILE)
+  -q, --quiet[=true|false]      print only ids, one per line (lists), and no hints
+  -v, --verbose[=true|false]    log each request on stderr (same as --debug)
+  -y, --yes[=true|false]        do not ask for confirmation

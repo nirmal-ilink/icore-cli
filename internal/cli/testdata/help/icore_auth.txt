@@ -1,0 +1,39 @@
+Sign in to the Databricks workspace that hosts your iCORE app.
+
+iCORE identifies you through Databricks, so icore signs you in there (OAuth with
+PKCE, no secret) and keeps the token in your OS keychain. CI pipelines use a
+service principal instead: set ICORE_CLIENT_ID and ICORE_CLIENT_SECRET.
+
+Usage:
+  icore auth [command]
+
+Examples:
+  icore auth login
+  icore auth login --no-browser
+  echo "$TOKEN" | icore auth login --with-token
+  icore auth status --json
+
+Available Commands:
+  login       Sign in with your browser (or a token)
+  logout      Remove the stored credential for a profile
+  status      Show who you are signed in as
+  token       Print a current access token
+
+Flags:
+  -h, --help[=true|false]   help for auth
+
+Global Flags:
+      --app-url string          iCORE app URL (env ICORE_APP_URL)
+      --ca-cert string          PEM file with extra CA certificates (env ICORE_CA_CERT)
+      --debug[=true|false]      log each HTTP request and response to stderr (secrets removed)
+      --domain strings          limit to these domains (repeatable; env ICORE_DOMAINS)
+      --host string             Databricks workspace URL for sign-in (env ICORE_HOST)
+      --json[=true|false]       print machine-readable JSON (also for errors)
+      --no-color[=true|false]   disable colour (also honours NO_COLOR)
+  -o, --output string           output format: table, json, yaml or jsonl (env ICORE_OUTPUT)
+  -p, --profile string          profile to use (env ICORE_PROFILE)
+  -q, --quiet[=true|false]      print only ids, one per line (lists), and no hints
+  -v, --verbose[=true|false]    log each request on stderr (same as --debug)
+  -y, --yes[=true|false]        do not ask for confirmation
+
+Use "icore auth [command] --help" for more information about a command.

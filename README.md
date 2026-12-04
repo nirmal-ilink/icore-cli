@@ -2,7 +2,7 @@
 
 The command-line tool for **iCORE**, iLink's entity resolution platform.
 
-> **Status: v0.1.x.** Install, sign-in, profiles and configuration, and `doctor` are done. The iCORE commands (connectors, pipeline runs, match review, golden records) come in the next releases. See [CHANGELOG.md](CHANGELOG.md).
+> **Status: v0.2.x.** Install, sign-in, configuration, `doctor`, and the core iCORE workflow are done: connectors, pipeline runs, master entities, golden records, match review, metrics and the audit log. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Quickstart
 
@@ -89,6 +89,60 @@ sha256sum -c checksums.txt --ignore-missing
 
 gh attestation verify icore_<version>_linux_amd64.tar.gz --repo nirmal-ilink/icore-cli
 ```
+
+## Commands
+
+```
+icore
+├── init | doctor | version | upgrade | uninstall | completion <shell>
+├── auth       login [--no-browser | --with-token] | status | token | logout
+├── config     get | set | list | unset
+├── connector  list | get | create -f <spec> | test | delete
+├── run        start --connector <id> [--entity] [--wait] | list | get | wait | logs [--follow] | cancel
+├── entity     list | get
+├── golden     list --entity <id> | get | evidence
+├── pair       list | get | verdict | resolve --decision <d> | undo
+├── review     stats | bulk --decision <d> <filters> | bulk-undo <request-id>
+├── metrics    [--metric <name>]
+├── audit      list | export --file <path>
+└── domain     list
+```
+
+Every command has `--help` with examples. Use `icore <command> --help`.
+
+**A typical session**
+
+```sh
+icore connector list --domain healthcare
+icore connector test 7ad82d6f-051e-40ae-9ea0-cc4971e7e3d1
+icore run start --connector 7ad82d6f-051e-40ae-9ea0-cc4971e7e3d1 --entity 92237bcf-... --wait
+icore pair list --run <run-id> --category possible --status pending
+icore pair get CRM-0061::CRM-0062 --run <run-id>
+icore pair resolve CRM-0061::CRM-0062 --decision confirmed --run <run-id>
+icore golden list --entity 92237bcf-...
+```
+
+**Common flags**
+
+| Flag | Meaning |
+|---|---|
+| `--json`, `-o table\|json\|yaml\|jsonl` | Output format. Tables go to a terminal; piped tables are tab-separated with a header. |
+| `-q`, `--quiet` | Print only ids, one per line (lists). |
+| `--limit N`, `--page P`, `--all` | Paging. `--all` fetches every page. |
+| `--dry-run` | On every write: validate and print the exact request; nothing is sent. `review bulk --dry-run` asks iCORE for its real preview count. |
+| `-y`, `--yes` | Skip confirmation. Destructive commands need it when there is no terminal. |
+| `--domain` | Limit to domains (repeatable). |
+| `--verbose`, `--debug` | Log each request (method, URL, status, timing, request id) to stderr. Headers and tokens are never logged. |
+
+**Safety rules for writes**
+
+- **Secrets:**
+  - `connector create` takes the secret from a no-echo prompt, `--secret-stdin` or `--secret-env NAME`.
+  - A spec file that contains a secret is refused, and secrets are never accepted as flag values.
+  - `connector get` and `connector list` never show a secret, not even masked.
+- **Confirmation:** `connector delete`, `run cancel`, `review bulk` and `review bulk-undo` ask first. Without a terminal they exit 2 unless you pass `--yes`.
+- **No blind retries:** `run start`, `connector create`, `pair resolve` and `review bulk` are never retried automatically, because iCORE has no idempotency keys. If a connection drops, the error says how to check what happened.
+- **Bulk decisions:** `review bulk` previews, confirms, then applies only if the server count is unchanged. Otherwise it exits 5.
 
 ## Sign in
 
@@ -203,6 +257,8 @@ icore checks for a new release at most once a day and prints a one-line notice o
 | 6 | Rate limited or temporarily unavailable; safe to retry |
 | 7 | Network or TLS error |
 | 130 | Interrupted (Ctrl-C) |
+
+`run wait` and `run start --wait` exit 0 only when the run succeeded; a failed or cancelled run exits 1. `connector test` exits 1 when the connection fails.
 
 With `--json`, errors go to stderr as `{"error": {"code", "exit_code", "message", "hint", "retryable", "request_id"}}`.
 

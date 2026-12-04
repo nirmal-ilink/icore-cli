@@ -1,0 +1,44 @@
+Apply one decision to every pair that matches the filters (at most 10,000).
+icore first asks iCORE for a preview (a real server-side dry run), shows the
+count, asks for confirmation, then applies it only if the count is unchanged.
+--dry-run stops after the preview. A scope is required: --run, --entity,
+--connector or --queue-items. Undo with icore review bulk-undo <request-id>.
+Requires the Admin or Steward role.
+
+Usage:
+  icore review bulk --decision <decision> <filters> [flags]
+
+Examples:
+  icore review bulk --run 5d5f7bef-... --category possible --max-confidence 0.6 --decision rejected --dry-run
+  icore review bulk --run 5d5f7bef-... --category auto --decision confirmed --yes --json
+
+Flags:
+      --category string        possible, auto, no_match or all
+      --connector string       pairs from this connector
+      --decision string        confirmed, rejected, merged, split, deferred, skipped (required)
+      --dry-run[=true|false]   preview the count on the server; write nothing
+      --entity string          pairs of this master entity
+  -h, --help[=true|false]      help for bulk
+      --max-confidence float   highest confidence (0-1)
+      --min-confidence float   lowest confidence (0-1)
+      --notes string           why (kept with each decision)
+      --origin string          real, eval, demo or all
+      --queue-items strings    these queue items only (at most 1000)
+      --run string             pairs of this pipeline run (default: iCORE's current scope)
+      --sample string          spot_check or audit draws only
+      --search string          text search on record names
+      --status string          pending, or a decision: confirmed, rejected, merged, split, deferred, skipped
+
+Global Flags:
+      --app-url string          iCORE app URL (env ICORE_APP_URL)
+      --ca-cert string          PEM file with extra CA certificates (env ICORE_CA_CERT)
+      --debug[=true|false]      log each HTTP request and response to stderr (secrets removed)
+      --domain strings          limit to these domains (repeatable; env ICORE_DOMAINS)
+      --host string             Databricks workspace URL for sign-in (env ICORE_HOST)
+      --json[=true|false]       print machine-readable JSON (also for errors)
+      --no-color[=true|false]   disable colour (also honours NO_COLOR)
+  -o, --output string           output format: table, json, yaml or jsonl (env ICORE_OUTPUT)
+  -p, --profile string          profile to use (env ICORE_PROFILE)
+  -q, --quiet[=true|false]      print only ids, one per line (lists), and no hints
+  -v, --verbose[=true|false]    log each request on stderr (same as --debug)
+  -y, --yes[=true|false]        do not ask for confirmation

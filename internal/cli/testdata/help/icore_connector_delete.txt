@@ -1,0 +1,28 @@
+Delete a connector and the secret iCORE stored for it. This cannot be undone.
+Asks for confirmation in a terminal; scripts must pass --yes. Requires the Admin
+or Developer role.
+
+Usage:
+  icore connector delete <connector-id> [flags]
+
+Examples:
+  icore connector delete 7ad82d6f-051e-40ae-9ea0-cc4971e7e3d1
+  icore connector delete 7ad82d6f-051e-40ae-9ea0-cc4971e7e3d1 --yes --json
+
+Flags:
+      --dry-run[=true|false]   show the request without sending it
+  -h, --help[=true|false]      help for delete
+
+Global Flags:
+      --app-url string          iCORE app URL (env ICORE_APP_URL)
+      --ca-cert string          PEM file with extra CA certificates (env ICORE_CA_CERT)
+      --debug[=true|false]      log each HTTP request and response to stderr (secrets removed)
+      --domain strings          limit to these domains (repeatable; env ICORE_DOMAINS)
+      --host string             Databricks workspace URL for sign-in (env ICORE_HOST)
+      --json[=true|false]       print machine-readable JSON (also for errors)
+      --no-color[=true|false]   disable colour (also honours NO_COLOR)
+  -o, --output string           output format: table, json, yaml or jsonl (env ICORE_OUTPUT)
+  -p, --profile string          profile to use (env ICORE_PROFILE)
+  -q, --quiet[=true|false]      print only ids, one per line (lists), and no hints
+  -v, --verbose[=true|false]    log each request on stderr (same as --debug)
+  -y, --yes[=true|false]        do not ask for confirmation

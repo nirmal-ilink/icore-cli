@@ -1,0 +1,51 @@
+icore is the command-line tool for iCORE, iLink's entity resolution platform.
+
+It talks to your iCORE deployment's API with your own identity, so it can do what
+your iCORE role allows: connect sources, run pipelines, review matches and read
+golden records.
+
+Usage:
+  icore [command]
+
+Examples:
+  icore version
+  icore upgrade
+  icore version --json
+
+Available Commands:
+  audit       Read the audit log
+  auth        Sign in to iCORE and manage credentials
+  completion  Generate the autocompletion script for the specified shell
+  config      Read and change icore settings
+  connector   Manage source connectors
+  doctor      Check that icore can reach and use iCORE
+  domain      List business domains
+  entity      Inspect master entities
+  golden      Read golden records
+  help        Help about any command
+  init        Set up icore: app URL, sign-in and defaults
+  metrics     Show iCORE's dashboard metrics
+  pair        Review match pairs
+  review      Review queue statistics and bulk decisions
+  run         Start and follow pipeline runs
+  uninstall   Remove icore, its credentials, configuration and saved state
+  upgrade     Upgrade icore to the latest release
+  version     Print the icore version
+
+Flags:
+      --app-url string          iCORE app URL (env ICORE_APP_URL)
+      --ca-cert string          PEM file with extra CA certificates (env ICORE_CA_CERT)
+      --debug[=true|false]      log each HTTP request and response to stderr (secrets removed)
+      --domain strings          limit to these domains (repeatable; env ICORE_DOMAINS)
+  -h, --help[=true|false]       help for icore
+      --host string             Databricks workspace URL for sign-in (env ICORE_HOST)
+      --json[=true|false]       print machine-readable JSON (also for errors)
+      --no-color[=true|false]   disable colour (also honours NO_COLOR)
+  -o, --output string           output format: table, json, yaml or jsonl (env ICORE_OUTPUT)
+  -p, --profile string          profile to use (env ICORE_PROFILE)
+  -q, --quiet[=true|false]      print only ids, one per line (lists), and no hints
+  -v, --verbose[=true|false]    log each request on stderr (same as --debug)
+      --version[=true|false]    version for icore
+  -y, --yes[=true|false]        do not ask for confirmation
+
+Use "icore [command] --help" for more information about a command.

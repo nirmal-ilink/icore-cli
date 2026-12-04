@@ -123,6 +123,10 @@ access token from stdin; it is not refreshed, so it stops working when it expire
 				if err != nil {
 					return err
 				}
+				if strings.HasPrefix(tok, "dapi") {
+					return &Error{Code: ExitUsage, Message: "that is a Databricks personal access token; Databricks Apps (and so iCORE) accept only OAuth tokens",
+						Hint: "run icore auth login, or pass an OAuth token (e.g. from: databricks auth token --host <workspace>)"}
+				}
 				cred = &auth.Credential{Kind: auth.KindToken, AccessToken: tok, Expiry: auth.JWTExpiry(tok), Host: host}
 			} else {
 				if noBrowser && !app.IsInteractive() {
@@ -223,6 +227,12 @@ func (a *App) rememberProfile(host, clientID string) error {
 }
 
 func readSecret(app *App, prompt string) (string, error) {
+	return readSecretValue(app, prompt, false)
+}
+
+// readSecretValue reads a secret without echo (terminal) or from stdin. multiline
+// allows JSON keys (BigQuery service accounts) that span lines.
+func readSecretValue(app *App, prompt string, multiline bool) (string, error) {
 	var raw []byte
 	var err error
 	if f, ok := app.Stdin.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
@@ -239,12 +249,8 @@ func readSecret(app *App, prompt string) (string, error) {
 	if tok == "" {
 		return "", Usagef("no token on stdin")
 	}
-	if strings.ContainsAny(tok, " \t\r\n") {
-		return "", Usagef("the token must be a single line")
-	}
-	if strings.HasPrefix(tok, "dapi") {
-		return "", &Error{Code: ExitUsage, Message: "that is a Databricks personal access token; Databricks Apps (and so iCORE) accept only OAuth tokens",
-			Hint: "run icore auth login, or pass an OAuth token (e.g. from: databricks auth token --host <workspace>)"}
+	if !multiline && strings.ContainsAny(tok, " \t\r\n") {
+		return "", Usagef("the secret must be a single line")
 	}
 	return tok, nil
 }

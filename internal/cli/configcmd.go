@@ -118,7 +118,7 @@ func newConfigUnsetCmd(app *App) *cobra.Command {
 	return &cobra.Command{
 		Use:       "unset <key>",
 		Short:     "Remove a setting from the user config",
-		Example:   "  icore config unset domains",
+		Example:   "  icore config unset domains\n  icore config unset ca_cert --profile staging",
 		Args:      cobra.ExactArgs(1),
 		ValidArgs: keyNames(),
 		RunE: func(cmd *cobra.Command, args []string) error {

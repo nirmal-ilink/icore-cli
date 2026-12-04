@@ -1,0 +1,50 @@
+Read and change settings in the user config file. Profile settings apply to
+the selected profile (--profile, ICORE_PROFILE, or default_profile).
+
+Effective values follow this precedence, strongest first:
+  flags > ICORE_* environment variables > .icore.toml (project) > user config > defaults
+
+Settings:
+  app_url          iCORE app URL, e.g. https://icore-123.0.azure.databricksapps.com (profile)
+  host             Databricks workspace URL the app runs in (sign-in happens there) (profile)
+  client_id        OAuth client id used for browser sign-in (default databricks-cli) (profile)
+  domains          default domain scope, comma separated (empty = all domains) (profile)
+  output           default output format: table, json, yaml or jsonl (profile)
+  ca_cert          PEM file with extra CA certificates (corporate TLS inspection) (profile)
+  default_profile  profile used when --profile and ICORE_PROFILE are not set (global)
+  update_check     check for new icore releases (true/false) (global)
+
+Usage:
+  icore config [command]
+
+Examples:
+  icore config list
+  icore config get app_url
+  icore config set output json
+  icore config set domains healthcare,bfsi --profile staging
+  icore config unset ca_cert
+
+Available Commands:
+  get         Print the effective value of a setting
+  list        List every stored setting
+  set         Store a setting in the user config
+  unset       Remove a setting from the user config
+
+Flags:
+  -h, --help[=true|false]   help for config
+
+Global Flags:
+      --app-url string          iCORE app URL (env ICORE_APP_URL)
+      --ca-cert string          PEM file with extra CA certificates (env ICORE_CA_CERT)
+      --debug[=true|false]      log each HTTP request and response to stderr (secrets removed)
+      --domain strings          limit to these domains (repeatable; env ICORE_DOMAINS)
+      --host string             Databricks workspace URL for sign-in (env ICORE_HOST)
+      --json[=true|false]       print machine-readable JSON (also for errors)
+      --no-color[=true|false]   disable colour (also honours NO_COLOR)
+  -o, --output string           output format: table, json, yaml or jsonl (env ICORE_OUTPUT)
+  -p, --profile string          profile to use (env ICORE_PROFILE)
+  -q, --quiet[=true|false]      print only ids, one per line (lists), and no hints
+  -v, --verbose[=true|false]    log each request on stderr (same as --debug)
+  -y, --yes[=true|false]        do not ask for confirmation
+
+Use "icore config [command] --help" for more information about a command.
