@@ -1,8 +1,8 @@
 #!/bin/sh
 # Install the icore CLI on macOS or Linux.
 #
-#   curl -fsSL https://icore.ilink-digital.com/install.sh | sh
-#   curl -fsSL https://icore.ilink-digital.com/install.sh | sh -s -- --version v0.1.0
+#   curl -fsSL https://github.com/nirmal-ilink/icore-cli/releases/latest/download/install.sh | sh
+#   curl -fsSL https://github.com/nirmal-ilink/icore-cli/releases/latest/download/install.sh | sh -s -- --version v0.1.0
 #
 # Options (flags or environment variables):
 #   --version vX.Y.Z  / ICORE_VERSION       pin a release (default: latest)
@@ -38,7 +38,7 @@ done
 case "$(uname -s)" in
   Darwin) OS=darwin ;;
   Linux) OS=linux ;;
-  *) fail "unsupported OS $(uname -s); on Windows use: irm https://icore.ilink-digital.com/install.ps1 | iex" ;;
+  *) fail "unsupported OS $(uname -s); on Windows use: irm https://github.com/nirmal-ilink/icore-cli/releases/latest/download/install.ps1 | iex" ;;
 esac
 case "$(uname -m)" in
   x86_64|amd64) ARCH=amd64 ;;

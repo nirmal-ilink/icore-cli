@@ -1,12 +1,12 @@
 # Install the icore CLI on Windows.
 #
-#   irm https://icore.ilink-digital.com/install.ps1 | iex
+#   irm https://github.com/nirmal-ilink/icore-cli/releases/latest/download/install.ps1 | iex
 #
 # Pin a version or folder with environment variables (irm | iex cannot take arguments):
-#   $env:ICORE_VERSION = 'v0.1.0'; irm https://icore.ilink-digital.com/install.ps1 | iex
+#   $env:ICORE_VERSION = 'v0.1.0'; irm https://github.com/nirmal-ilink/icore-cli/releases/latest/download/install.ps1 | iex
 #   $env:ICORE_INSTALL_DIR = 'D:\tools\icore'
 # Or run it as a script block with parameters:
-#   & ([scriptblock]::Create((irm https://icore.ilink-digital.com/install.ps1))) -Version v0.1.0
+#   & ([scriptblock]::Create((irm https://github.com/nirmal-ilink/icore-cli/releases/latest/download/install.ps1))) -Version v0.1.0
 #
 # The zip is verified against the release's checksums.txt before anything is installed.
 # Installs per user under %LOCALAPPDATA%\Programs\icore and adds it to the user PATH; no admin rights.
