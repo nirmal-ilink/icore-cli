@@ -75,3 +75,19 @@ func removeFromUserPath(dir string) bool {
 	}
 	return err == nil
 }
+
+// installDirIsOurs reports whether dir holds nothing but icore files, so it is safe to delete.
+func installDirIsOurs(dir string) bool {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, e := range entries {
+		switch filepath.Base(e.Name()) {
+		case "icore", "icore.exe", "icore.exe.old":
+		default:
+			return false
+		}
+	}
+	return true
+}

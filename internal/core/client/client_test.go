@@ -84,7 +84,8 @@ func TestClassify(t *testing.T) {
 		code   string
 		msg    string
 	}{
-		{401, "application/json", `{"error":"Unauthorized"}`, nil, KindAuth, "", "Unauthorized"},
+		{401, "application/json", `{"error":"Unauthorized"}`, nil, KindForbidden, "", "no active iCORE role"},
+		{401, "application/json", `{}`, nil, KindAuth, "", "proxy did not accept"},
 		{403, "application/json", `{"error":"Forbidden"}`, nil, KindForbidden, "", "Forbidden"},
 		{404, "application/json", `{"error":"Not found"}`, nil, KindNotFound, "", "Not found"},
 		{409, "application/json", `{"error":"busy","errorCode":"RUN_ALREADY_ACTIVE","activeRunId":"r1"}`, nil, KindConflict, "RUN_ALREADY_ACTIVE", "busy"},

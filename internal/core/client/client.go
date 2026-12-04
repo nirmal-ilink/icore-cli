@@ -281,10 +281,17 @@ func classify(res *http.Response, data []byte, rid string) error {
 		e.Kind = KindAuth
 		e.Message = "the iCORE app did not accept the credential (it redirected to a sign-in page)"
 		e.Hint = "run: icore auth login"
+	case res.StatusCode == http.StatusUnauthorized && isJSON && body.Error != "":
+		// iCORE itself answered: the Databricks Apps proxy accepted the token, but iCORE
+		// has no active role for this identity (no platform_users row, deactivated, or
+		// no er-* workspace group).
+		e.Kind = KindForbidden
+		e.Message = "signed in to Databricks, but iCORE does not give this identity access (no active iCORE role)"
+		e.Hint = "ask an iCORE Admin to add you on the Users page; a service principal also needs CAN USE on the app"
 	case res.StatusCode == http.StatusUnauthorized:
 		e.Kind = KindAuth
-		e.Message = firstNonEmpty(e.Message, "not signed in, or the token was not accepted")
-		e.Hint = "run: icore auth login"
+		e.Message = "the Databricks Apps proxy did not accept the token (not signed in, expired, or missing permission)"
+		e.Hint = "run: icore auth login; a service principal needs the workspace-access entitlement and CAN USE on the app"
 	case res.StatusCode == http.StatusForbidden:
 		e.Kind = KindForbidden
 		e.Message = firstNonEmpty(e.Message, "your iCORE role does not allow this")

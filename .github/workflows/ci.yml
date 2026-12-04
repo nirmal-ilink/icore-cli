@@ -59,3 +59,31 @@ jobs:
           distribution: goreleaser
           version: v2.20.4
           args: release --snapshot --clean --skip=sign,sbom
+
+  # Signs in to the live iCORE app as the CI service principal (icore-cli-ci, role
+  # Developer). Pushes to main only: pull requests, including from forks, never get
+  # the secret.
+  live-auth:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test, audit]
+    runs-on: ubuntu-latest
+    environment: e2e
+    env:
+      ICORE_CLIENT_ID: ${{ vars.ICORE_CLIENT_ID }}
+      ICORE_CLIENT_SECRET: ${{ secrets.ICORE_CLIENT_SECRET }}
+      ICORE_APP_URL: ${{ vars.ICORE_APP_URL }}
+      ICORE_HOST: ${{ vars.ICORE_HOST }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - run: go build -o icore ./cmd/icore
+      - name: auth status as the service principal
+        run: |
+          ./icore auth status
+          ./icore auth status --json | python3 -c 'import sys,json; d=json.load(sys.stdin); assert d["method"]=="service-principal" and d["role"]=="Developer", d; print("ok:", d["email"], d["role"])'
+      - name: doctor
+        run: ./icore doctor

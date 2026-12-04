@@ -136,22 +136,6 @@ func uninstallHint(m release.InstallMethod) string {
 	return ""
 }
 
-// installDirIsOurs reports whether dir holds nothing but icore files, so it is safe to delete.
-func installDirIsOurs(dir string) bool {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return false
-	}
-	for _, e := range entries {
-		switch filepath.Base(e.Name()) {
-		case "icore", "icore.exe", "icore.exe.old":
-		default:
-			return false
-		}
-	}
-	return true
-}
-
 // ownFile reports whether name is a file icore creates in its config or state dir.
 func ownFile(name string) bool {
 	switch {
