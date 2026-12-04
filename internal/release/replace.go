@@ -19,7 +19,8 @@ const (
 
 // DetectInstallMethod infers the install method from the executable's real path.
 func DetectInstallMethod(exe string) InstallMethod {
-	p := filepath.ToSlash(strings.ToLower(exe))
+	// Normalise both separators by hand: filepath.ToSlash is a no-op for '\' on Unix.
+	p := strings.ReplaceAll(strings.ToLower(exe), `\`, "/")
 	switch {
 	case strings.Contains(p, "/cellar/") || strings.Contains(p, "/homebrew/") || strings.Contains(p, "/linuxbrew/"):
 		return MethodHomebrew

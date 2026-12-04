@@ -144,7 +144,7 @@ jobs:
       V: ${{ needs.resolve.outputs.version }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: sigstore/cosign-installer@v3
+      - uses: sigstore/cosign-installer@v4
       - name: Download, verify signature, checksum and provenance
         run: |
           gh release download "$V" -R ${{ github.repository }} -p 'checksums.txt*' -p "icore_${V#v}_linux_amd64.tar.gz"
