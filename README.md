@@ -10,7 +10,7 @@ Releases are signed, every command has a stable `--json` contract and documented
 
 ```sh
 # 1. Install (macOS, Linux; Windows: see Install below)
-curl -fsSL https://github.com/nirmal-ilink/icore-cli/releases/latest/download/install.sh | sh
+curl -fsSL https://icore.ilink-digital.com/install.sh | sh
 
 # 2. Point it at your iCORE app and sign in (your browser opens)
 icore init
@@ -35,18 +35,18 @@ icore review stats
 
 ## Install
 
-Short URLs on `icore.ilink-digital.com` are coming; until then the scripts are served from the latest GitHub release.
+The short URLs below redirect to the install scripts attached to the latest GitHub release (`https://github.com/nirmal-ilink/icore-cli/releases/latest/download/install.sh` and `install.ps1`), which you can also use directly.
 
 **macOS and Linux**
 
 ```sh
-curl -fsSL https://github.com/nirmal-ilink/icore-cli/releases/latest/download/install.sh | sh
+curl -fsSL https://icore.ilink-digital.com/install.sh | sh
 ```
 
 **Windows (PowerShell)**
 
 ```powershell
-irm https://github.com/nirmal-ilink/icore-cli/releases/latest/download/install.ps1 | iex
+irm https://icore.ilink-digital.com/install.ps1 | iex
 ```
 
 **Homebrew (macOS and Linux)**
@@ -83,11 +83,11 @@ Where they install:
 **Pin a version**
 
 ```sh
-curl -fsSL https://github.com/nirmal-ilink/icore-cli/releases/latest/download/install.sh | sh -s -- --version v0.0.1
+curl -fsSL https://icore.ilink-digital.com/install.sh | sh -s -- --version v0.0.1
 ```
 
 ```powershell
-$env:ICORE_VERSION = 'v0.0.1'; irm https://github.com/nirmal-ilink/icore-cli/releases/latest/download/install.ps1 | iex
+$env:ICORE_VERSION = 'v0.0.1'; irm https://icore.ilink-digital.com/install.ps1 | iex
 ```
 
 ## Verify a release
