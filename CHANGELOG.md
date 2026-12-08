@@ -5,6 +5,8 @@ While the major version is 0, minor releases may change commands and JSON fields
 
 ## Unreleased
 
+## v0.7.0
+
 An interactive session.
 
 ### Added
