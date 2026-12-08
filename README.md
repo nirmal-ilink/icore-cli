@@ -16,7 +16,7 @@ curl -fsSL https://icore.ilink-digital.com/install.sh | sh
 icore init
 
 # 3. Check everything is reachable, then look around
-icore           # where you are and where to start
+icore           # the interactive session: / for commands, Tab completes ids
 icore doctor
 icore run list --limit 5
 icore review stats
@@ -110,6 +110,21 @@ sha256sum -c checksums.txt --ignore-missing
 
 gh attestation verify icore_<version>_linux_amd64.tar.gz --repo nirmal-ilink/icore-cli
 ```
+
+## The interactive session
+
+`icore` on its own opens a session that stays open, like a chat with your iCORE:
+
+| Key | What it does |
+|---|---|
+| `/` | Every command in a menu, filtered as you type |
+| Tab | Complete a command, flag, value or a real run, connector or entity id |
+| `@` | Mention a run, connector or entity anywhere in a line |
+| → | Take the greyed-out suggestion |
+| ↑ ↓, Ctrl-R | Earlier commands, kept between sessions |
+| `?` | Every shortcut |
+
+`/use run <id>` pins a run so `run logs`, `run wait` and `pair list` get it, `/watch` rings when a run finishes, `/profile` and `/output` switch profile and format for the session. Each command runs exactly as it would on its own; Ctrl-C stops the command, Ctrl-D leaves. Details: `icore shell --help`.
 
 ## Commands
 

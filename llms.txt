@@ -57,6 +57,7 @@ Agents: pass --json and parse stdout; errors are JSON on stderr; check the exit 
 - `icore run start`: Start a pipeline run
 - `icore run wait`: Wait for a run to finish
 - `icore schema`: Describe every command, flag and output as JSON
+- `icore shell`: Open the interactive session (what icore on its own opens)
 - `icore skill install`: Copy the icore skill into your agents' skill folders
 - `icore skill show`: Print the icore SKILL.md
 - `icore uninstall`: Remove icore, its credentials, configuration and saved state

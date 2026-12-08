@@ -24,12 +24,20 @@ func TestWelcomeLayout(t *testing.T) {
 		{Version: "0.6.1", Profile: "production-emea", App: "x", SignedIn: "environment"},
 		{Version: "0.10.12-rc.3", Profile: "p", App: "x", SignedIn: "file"},
 	}
+	// The same screens as the session's header, whose "Start here" teaches its keys.
+	for _, st := range append([]welcomeInfo(nil), states...) {
+		st.Shell = true
+		states = append(states, st)
+	}
 	for _, mode := range []banner.Mode{banner.TrueColor, banner.Color256} {
 		for _, st := range states {
 			for _, tip := range welcomeTips {
 				st.Tip = tip
 				lines := renderWelcome(st, 80, welcomeStyle{color: true, mode: mode})
-				box := lines[:len(lines)-1] // the last line is the hint under the box
+				box := lines
+				if !st.Shell {
+					box = lines[:len(lines)-1] // the last line is the hint under the box
+				}
 				for i, l := range box {
 					if w := visible(l); w != 74 {
 						t.Fatalf("%+v line %d is %d wide, want 74:\n%s", st, i, w, sgrPattern.ReplaceAllString(l, ""))

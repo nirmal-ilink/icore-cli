@@ -27,6 +27,9 @@ type welcomeInfo struct {
 	App      string // app host, "" when not configured
 	SignedIn string // "", "keychain", "file" or "environment"
 	Tip      [2]string
+	// Shell is set when the screen opens an interactive session: "Start here" then
+	// teaches the session's keys, and the line under the box is the session's.
+	Shell bool
 }
 
 type welcomeStyle struct {
@@ -183,6 +186,9 @@ func renderWelcome(info welcomeInfo, width int, st welcomeStyle) []string {
 	}
 	lines = append(lines, pad("", 0))
 	lines = append(lines, st.border("╰"+strings.Repeat("─", inner)+"╯"))
+	if info.Shell {
+		return lines
+	}
 	lines = append(lines, "  "+st.strong("icore --help")+st.dim("  every command")+st.dim("   ·   ")+
 		st.strong("icore doctor")+st.dim("  check your setup"))
 	return lines
@@ -224,6 +230,15 @@ func profileLines(info welcomeInfo) (string, string) {
 }
 
 func startCommands(info welcomeInfo) [][2]string {
+	if info.Shell {
+		if info.App == "" && info.SignedIn != "environment" {
+			return [][2]string{{"init", "connect and sign in"}, {"/", "every command"}, {"?", "every shortcut"}}
+		}
+		if info.SignedIn == "" {
+			return [][2]string{{"auth login", "sign in"}, {"/", "every command"}, {"?", "every shortcut"}}
+		}
+		return [][2]string{{"/", "every command"}, {"Tab", "complete anything"}, {"@", "mention an id"}}
+	}
 	switch {
 	case info.App == "" && info.SignedIn != "environment":
 		return [][2]string{{"icore init", "connect and sign in"}, {"icore doctor", "check your setup"}, {"icore --help", "every command"}}

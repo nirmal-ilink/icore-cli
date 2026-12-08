@@ -103,8 +103,9 @@ It talks to your iCORE deployment's API with your own identity, so it can do wha
 your iCORE role allows: connect sources, run pipelines, review matches and read
 golden records.
 
-Run icore on its own in a terminal for a welcome screen: your profile, sign-in
-state and where to start.`,
+Run icore on its own in a terminal to open the interactive session: one
+continuous session with a "/" command menu, Tab completion of real ids, pinned
+context and history (see icore shell --help).`,
 		Example: `  icore version
   icore upgrade
   icore version --json`,
@@ -112,10 +113,13 @@ state and where to start.`,
 		SilenceErrors: true,
 		Version:       buildinfo.Version,
 	}
-	// Bare icore: the welcome screen on a terminal, the help everywhere else (scripts,
-	// pipes and --json see exactly what they saw before).
+	// Bare icore: the interactive session on a terminal, the help everywhere else
+	// (scripts, pipes and --json see exactly what they saw before).
 	root.RunE = func(cmd *cobra.Command, _ []string) error {
-		if isTerminal(app.Stdout) && !app.machine() {
+		switch {
+		case app.wantsShell():
+			return app.runShell(cmd.Context())
+		case isTerminal(app.Stdout) && !app.machine() && os.Getenv(shellEnv) == "":
 			app.showWelcome(app.Stdout)
 			return nil
 		}
@@ -164,6 +168,7 @@ state and where to start.`,
 		newMCPCmd(app),
 		newSkillCmd(app),
 		newSchemaCmd(app),
+		newShellCmd(app),
 	)
 	root.AddCommand(newHelpTopics()...)
 	root.SuggestionsMinimumDistance = 2

@@ -50,6 +50,7 @@ Every command also takes the [global flags](#global-flags). `icore <command> --h
 | [`icore run start`](#icore-run-start) | Start a pipeline run |
 | [`icore run wait`](#icore-run-wait) | Wait for a run to finish |
 | [`icore schema`](#icore-schema) | Describe every command, flag and output as JSON |
+| [`icore shell`](#icore-shell) | Open the interactive session (what icore on its own opens) |
 | [`icore skill install`](#icore-skill-install) | Copy the icore skill into your agents' skill folders |
 | [`icore skill show`](#icore-skill-show) | Print the icore SKILL.md |
 | [`icore uninstall`](#icore-uninstall) | Remove icore, its credentials, configuration and saved state |
@@ -1285,6 +1286,43 @@ icore schema --format llms-full
 ```
 
 `--json` output: [schema.schema.json](json/schema.schema.json)
+
+## shell
+
+### icore shell
+
+Open the interactive session (what icore on its own opens)
+
+Open icore's interactive session in this terminal: one continuous session where
+you type commands into a prompt that stays put.
+
+  /        every command in a menu, filtered as you type
+  Tab      complete a command, flag, value or a real run, connector or entity id
+  @        mention a run, connector or entity anywhere in a line
+  ↑ Ctrl-R earlier commands; history is kept between sessions (owner-only file,
+           lines that look like they carry a secret are never stored)
+
+Session commands: /use run <id> pins an id that commands then get (--run, <run-id>),
+/watch tells you when a run finishes while you carry on, /profile and /output
+switch profile and output format, /context shows it all. Press ? for every key.
+
+Each command runs exactly as it would on its own, in a child process with the
+terminal, so output, confirmations and Ctrl-C behave the same. Ctrl-D or /exit
+leaves. icore on its own opens the session on a terminal; scripts and pipes still
+get the help.
+
+```
+icore shell
+```
+
+Examples:
+
+```sh
+icore
+icore shell --profile staging
+```
+
+No `--json` result: an interactive session for a person at a terminal; scripts run single commands.
 
 ## skill
 

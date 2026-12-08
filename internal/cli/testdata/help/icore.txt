@@ -4,8 +4,9 @@ It talks to your iCORE deployment's API with your own identity, so it can do wha
 your iCORE role allows: connect sources, run pipelines, review matches and read
 golden records.
 
-Run icore on its own in a terminal for a welcome screen: your profile, sign-in
-state and where to start.
+Run icore on its own in a terminal to open the interactive session: one
+continuous session with a "/" command menu, Tab completion of real ids, pinned
+context and history (see icore shell --help).
 
 Usage:
   icore [flags]
@@ -34,6 +35,7 @@ Available Commands:
   review      Review queue statistics and bulk decisions
   run         Start and follow pipeline runs
   schema      Describe every command, flag and output as JSON
+  shell       Open the interactive session (what icore on its own opens)
   skill       Install the icore Agent Skill for AI coding agents
   uninstall   Remove icore, its credentials, configuration and saved state
   upgrade     Upgrade icore to the latest release

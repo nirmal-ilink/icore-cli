@@ -5,6 +5,22 @@ While the major version is 0, minor releases may change commands and JSON fields
 
 ## Unreleased
 
+An interactive session.
+
+### Added
+- `icore` on its own in a terminal now opens an interactive session (also `icore shell`): one continuous session with a prompt that stays put instead of one command at a time.
+  - `/` lists every command and the session's own, filtered as you type; Enter runs a command that needs nothing more.
+  - Tab completes command words, flags, flag values (`--status`, `--category`, `-o` ...) and real ids: recent runs, connectors and entities from your iCORE, with their status and names. `@` mentions an id anywhere in a line; → takes the greyed-out suggestion.
+  - ↑ / ↓ and Ctrl-R bring back earlier commands; history is kept between sessions in an owner-only file, and lines that look like they carry a secret are never stored.
+  - `/use run <id>` pins a run (or connector, entity): commands that take one get it, and the added arguments are shown in grey on the command line, so nothing happens behind your back. `run start` pins the run it started.
+  - `/watch` tells you, with a bell, when a run finishes while you keep working; `/profile` and `/output` switch profile and output format for the session; `/context`, `/history`, `/refresh`, `/clear`, `/exit`. `?` shows every key.
+  - A status line shows the profile, sign-in, app and what is pinned; each command ends with how it went (`✓ 1.2s` or `✗ exit 4 · not found`).
+  - Every command runs exactly as it does on its own, in a child process with the terminal, so tables, colours, confirmations and Ctrl-C behave the same and nothing carries over between commands. Ctrl-C stops a command, not the session; Ctrl-C twice or Ctrl-D leaves.
+- Scripts, pipes and `--json` are unchanged: bare `icore` without a terminal still prints the help.
+
+### Security
+- Names and details that come from iCORE are stripped of control characters (escape sequences, C1 controls, bidi overrides) before the session draws them, and suggested ids that are not plain ids are dropped.
+
 ## v0.6.1
 
 A welcome screen, and an installer fix.
